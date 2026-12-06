@@ -10,20 +10,25 @@ Node.js (Fastify) service.
 - Error fingerprint: `hash(message + first frame of stack)`
 
 ## Setup
-- Stack: Fastify 5, TypeScript, ESM (`"type": "module"`), yarn (`yarn.lock`), entry `src/index.ts` (currently a hello-world server on port 3000).
-- Scripts: `type-check` (`tsc --noEmit`), `dev` (`node src/index.ts`, relies on Node's native TS type stripping; `tsx` is installed as an alternative).
-- tsconfig: `module: nodenext`, `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `rootDir: src`, `outDir: dist`.
+- Stack: Fastify 5, TypeScript, ESM (`"type": "module"`), yarn (`yarn.lock`), entry `src/index.ts`.
+- Env: copy `.env.example` → `.env` (`DATABASE_URL`, `PORT` default **4000**).
+- Scripts: `type-check` (`tsc --noEmit`), `dev` (`tsx watch --env-file=.env src/index.ts`), `test` (`tsx --test src/**/*.test.ts`).
+- tsconfig: `module: nodenext`, `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `types: ["node"]`, `rootDir: src`, `outDir: dist`.
 
 ## Conventions
-- Source lives in `src/`. With `nodenext`, relative imports must include the `.ts`/`.js` extension.
+- Source lives in `src/`. With `nodenext`, relative imports use the `.js` extension (resolves to `.ts` source).
 - Use `import type` for type-only imports (`verbatimModuleSyntax`).
 - Shared types come from `packages/shared`, not redefined here.
+- App factory: `buildApp({ pool })` in `index.ts` (tests use Fastify `inject`); `main()` only when run as entry.
 
 ## Decisions / Pitfalls
-- `tsconfig.json` has `"types": []`, so Node globals are only typed via transitive imports. If `process`/`Buffer` errors appear, set `"types": ["node"]`.
-- Native TS execution (`node src/index.ts`) does not support enums/namespaces/parameter properties; use `tsx` if needed.
-- `@errorreplay/shared` is a source-only yarn `link:` dependency (`../../packages/shared`) so edits stay live (yarn `file:` would copy). Importing its runtime constants needs `tsx` (or equivalent), not plain `node` type-stripping alone. Zod schemas for ingest belong here and should `satisfies` shared types — never put zod in shared.
+- Native TS execution (`node src/index.ts`) does not load shared runtime constants via symlink; use `tsx`.
+- `@errorreplay/shared` is a source-only yarn `link:` dependency (`../../packages/shared`) so edits stay live (yarn `file:` would copy). Zod schemas for ingest live here and are typed as `z.ZodType<IngestRequest>` — never put zod in shared. Under `exactOptionalPropertyTypes`, zod `.optional()` needs a cast (not plain `satisfies`).
+- Ingest body is `Content-Type: text/plain` (JSON string); custom parser + `bodyLimit = LIMITS.MAX_BODY_BYTES` → `413 payload_too_large`.
 
 ## Feature log
+- 2026-12-06 — `POST /ingest`: zod validate → `public_key` lookup → Origin vs `allowed_origins` → one transaction (session upsert + gzip chunk). Port default 4000; CORS echo only after origin passes (OPTIONS echoes Origin for preflight).
+  - Why: SDK sends text/plain to skip preflight; empty `allowed_origins` rejects all; `seq === 0` requires `session` meta; `seq > 0` without a row → 400; cross-project session id → 400 (no leak) via `ON CONFLICT … WHERE project_id` so the other project is never written.
+  - Watch out: chunk insert `ON CONFLICT DO NOTHING RETURNING` — only then bump `chunk_count`/`byte_size`. `errors[]` validated but not written yet. Never SELECT `session_chunks.data` in list queries.
 - 2026-12-06 — Depend on `@errorreplay/shared` (`link:../../packages/shared`) for ingest/API contracts and LIMITS.
   - Watch out: shared ships `.ts` source; prefer `tsx` when importing runtime values from it.
