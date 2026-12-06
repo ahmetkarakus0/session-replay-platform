@@ -1,0 +1,23 @@
+{
+  "name": "@errorreplay/sdk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsup && node -e \"const fs=require('fs');const z=require('zlib');const b=fs.readFileSync('dist/sdk.js');console.log('dist/sdk.js raw='+b.length+' gzip='+z.gzipSync(b,{level:9}).length);\"",
+    "dev": "tsup --watch",
+    "type-check": "tsc --noEmit",
+    "test": "tsx --test src/**/*.test.ts",
+    "demo": "node demo/serve.mjs"
+  },
+  "dependencies": {
+    "@errorreplay/shared": "link:../../packages/shared",
+    "@rrweb/record": "2.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsup": "^8.5.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.9.0"
+  }
+}

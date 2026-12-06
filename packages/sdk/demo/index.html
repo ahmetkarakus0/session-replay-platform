@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ErrorReplay SDK Demo</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Segoe UI", system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        padding: 2rem;
+        max-width: 40rem;
+        line-height: 1.5;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin-top: 0;
+      }
+      label {
+        display: block;
+        margin: 1rem 0 0.25rem;
+        font-weight: 600;
+      }
+      input,
+      textarea,
+      button {
+        font: inherit;
+      }
+      input,
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 0.5rem;
+      }
+      .row {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-top: 1rem;
+      }
+      button {
+        padding: 0.5rem 1rem;
+        cursor: pointer;
+      }
+      .secret {
+        margin-top: 2rem;
+        padding: 1rem;
+        background: #f4f4f5;
+      }
+      #log {
+        margin-top: 1.5rem;
+        font-family: ui-monospace, monospace;
+        font-size: 0.85rem;
+        white-space: pre-wrap;
+        background: #111;
+        color: #e5e5e5;
+        padding: 1rem;
+        min-height: 4rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>ErrorReplay SDK demo</h1>
+    <p>
+      Interact with the page (click, type, scroll). Events batch to
+      <code>http://localhost:4000/ingest</code>. Open DevTools → Network to watch
+      ingest / beacon requests.
+    </p>
+
+    <label for="name">Name</label>
+    <input id="name" type="text" placeholder="Type something (masked in replay)" />
+
+    <label for="password">Password</label>
+    <input id="password" type="password" placeholder="Always masked" />
+
+    <label for="notes">Notes</label>
+    <textarea id="notes" rows="4" placeholder="More typing…"></textarea>
+
+    <div class="row">
+      <button type="button" id="click-me">Click me</button>
+      <button type="button" id="identify">Identify user</button>
+      <button type="button" id="scroll-down">Scroll down</button>
+    </div>
+
+    <div class="secret" data-no-record>
+      <strong>data-no-record</strong>
+      <p>This block should appear empty / blocked in the recorded snapshot.</p>
+      <p>Secret token: should-not-appear-in-chunks</p>
+    </div>
+
+    <div style="height: 120vh" aria-hidden="true"></div>
+    <p id="bottom">Bottom of page — scroll target</p>
+
+    <div id="log"></div>
+
+    <script
+      src="/sdk.js"
+      data-key="pk_dev_local_0000000000000000"
+      data-endpoint="http://localhost:4000/ingest"
+    ></script>
+    <script>
+      const log = document.getElementById("log");
+      function line(msg) {
+        log.textContent += msg + "\n";
+      }
+      line("ErrorReplay loaded: " + typeof window.ErrorReplay);
+      document.getElementById("click-me").addEventListener("click", () => {
+        line("clicked at " + new Date().toISOString());
+      });
+      document.getElementById("identify").addEventListener("click", () => {
+        window.ErrorReplay && window.ErrorReplay.identify("demo-user-1");
+        line("identify(demo-user-1)");
+      });
+      document.getElementById("scroll-down").addEventListener("click", () => {
+        document.getElementById("bottom").scrollIntoView({ behavior: "smooth" });
+      });
+    </script>
+  </body>
+</html>
