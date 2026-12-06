@@ -11,7 +11,7 @@ Node.js (Fastify) service.
 
 ## Setup
 - Stack: Fastify 5, TypeScript, ESM (`"type": "module"`), yarn (`yarn.lock`), entry `src/index.ts`.
-- Env: copy `.env.example` → `.env` (`DATABASE_URL`, `PORT` default **4000**, optional `DEV_READ_API`).
+- Env: copy `.env.example` → `.env` (`DATABASE_URL`, `PORT` default **4000**, optional `DEV_READ_API`, `DEV_PROJECT_KEY`).
 - Scripts: `type-check` (`tsc --noEmit`), `dev` (`tsx watch --env-file=.env src/index.ts`), `test` (`tsx --test src/**/*.test.ts`).
 - tsconfig: `module: nodenext`, `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `types: ["node"]`, `rootDir: src`, `outDir: dist`.
 
@@ -19,15 +19,19 @@ Node.js (Fastify) service.
 - Source lives in `src/`. With `nodenext`, relative imports use the `.js` extension (resolves to `.ts` source).
 - Use `import type` for type-only imports (`verbatimModuleSyntax`).
 - Shared types come from `packages/shared`, not redefined here.
-- App factory: `buildApp({ pool, devReadApi? })` in `index.ts` (tests use Fastify `inject`); `main()` only when run as entry.
+- App factory: `buildApp({ pool, devReadApi?, devProjectKey? })` in `index.ts` (tests use Fastify `inject`); `main()` only when run as entry.
 
 ## Decisions / Pitfalls
 - Native TS execution (`node src/index.ts`) does not load shared runtime constants via symlink; use `tsx`.
 - `@errorreplay/shared` is a source-only yarn `link:` dependency (`../../packages/shared`) so edits stay live (yarn `file:` would copy). Zod schemas for ingest live here and are typed as `z.ZodType<IngestRequest>` — never put zod in shared. Under `exactOptionalPropertyTypes`, zod `.optional()` needs a cast (not plain `satisfies`).
 - Ingest body is `Content-Type: text/plain` (JSON string); custom parser + `bodyLimit = LIMITS.MAX_BODY_BYTES` → `413 payload_too_large`.
-- **TEMP:** `GET /sessions/:id/events` is auth-free and only registered when `devReadApi` is true (`DEV_READ_API` or default on when `NODE_ENV !== "production"`). Replace with cookie auth + ownership check in the auth step; do not ship this gate to production.
+- **TEMP:** Dev read API (`GET /sessions/:id/events`, `GET /errors`, `GET /errors/:groupId`) is auth-free and only registered when `devReadApi` is true (`DEV_READ_API` or default on when `NODE_ENV !== "production"`). Project scope uses `DEV_PROJECT_KEY` → `projects.public_key` (default seed key). Replace with cookie auth + `owner_id` in the auth step; do not ship this gate to production.
+- `pg` returns `bigint`/`bigserial` as strings — convert `errors.id` / `offset_ms` / counts with `Number(...)` before sending DTOs.
 
 ## Feature log
+- 2026-12-06 — `GET /errors` + `GET /errors/:groupId` (dev-only): project via `DEV_PROJECT_KEY`; list by `last_seen`; detail includes last 50 occurrences + up to 20 related sessions. No `meta` / no `session_chunks.data`.
+  - Why: dashboard before auth; scoped by seed public_key until cookie ownership exists.
+  - Watch out: invalid uuid → 400; wrong/missing group → 404; convert bigint fields to number.
 - 2026-12-06 — `GET /sessions/:id/events` (dev-only): uuid validate → session exists → `session_chunks` by `seq`, gunzip+parse each, concat → `{ events }`. Gated by `config.devReadApi`.
   - Why: early replay verification before dashboard auth; browser reaches API via Next proxy (no CORS).
   - Watch out: remove/replace this unauthenticated route when cookie auth lands; never SELECT `data` in list queries (this is single-session read).

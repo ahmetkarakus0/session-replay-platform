@@ -35,6 +35,8 @@ src/
 - Do not add a build step or publish this package (out of MVP).
 
 ## Feature log
+- 2026-12-06 — Dashboard DTOs: `ErrorGroupListResponse`; `ErrorGroupDetail.sessions: SessionListItem[]`. Occurrence `id`/`offsetMs` are numbers (API must coerce pg bigint strings).
+  - Watch out: jump-to-replay uses occurrence `occurredAt` epoch ms, not `offsetMs` (different time bases).
 - 2026-12-06 — `SessionEventsResponse` consumed by API `GET /sessions/:id/events`: chunks ordered by `seq`, gunzipped server-side, returned as flat `{ events: ReplayEvent[] }` JSON (not gzipped to the client).
   - Watch out: web Turbopack cannot follow package-entry NodeNext `.js` imports; web re-exports via `apps/web/src/lib/shared.ts` until that is fixed.
 - 2026-12-06 — Initial `@errorreplay/shared` package: constants, ReplayEvent/ErrorKind, ingest + dashboard API contracts; wired into `apps/api` (`link:`) and `apps/web` (`file:` + `transpilePackages`).

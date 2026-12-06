@@ -2,8 +2,8 @@
 
 PostgreSQL schema and migrations.
 
-## Tables (planned)
-`users`, `auth_sessions`, `projects`, `sessions`, `session_chunks` (gzip bytea), `errors`, `error_groups`
+## Tables
+`users`, `auth_sessions`, `projects`, `sessions`, `session_chunks` (gzip bytea), `errors`, `error_groups` (indexes: `error_groups(project_id, last_seen DESC)`, `errors(group_id, occurred_at DESC)`, `errors(session_id)`).
 
 ## Feature log
 - 2026-12-06 — Migration `0002_errors_dedupe.sql`: `errors.batch_seq` / `batch_idx` + partial unique index `(session_id, batch_seq, batch_idx) WHERE session_id IS NOT NULL` for ingest retry idempotency. Has `-- Up` / `-- Down` markers (unlike 0001).

@@ -20,6 +20,7 @@ export type {
 export type {
   ErrorGroupDetail,
   ErrorGroupListItem,
+  ErrorGroupListResponse,
   ErrorOccurrenceDTO,
   Me,
   ProjectDTO,

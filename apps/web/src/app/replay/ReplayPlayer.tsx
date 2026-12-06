@@ -13,11 +13,24 @@ export type ReplayPlayerHandle = {
 type Props = {
   events: ReplayEvent[];
   onReady?: (handle: ReplayPlayerHandle) => void;
+  onTime?: (ms: number) => void;
+  /** Initial seek offset (player timeline ms) applied once on mount. */
+  initialOffsetMs?: number;
 };
 
-export function ReplayPlayer({ events, onReady }: Props) {
+export function ReplayPlayer({
+  events,
+  onReady,
+  onTime,
+  initialOffsetMs,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<Player | null>(null);
+  const onTimeRef = useRef(onTime);
+
+  useEffect(() => {
+    onTimeRef.current = onTime;
+  }, [onTime]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -42,22 +55,41 @@ export function ReplayPlayer({ events, onReady }: Props) {
       });
       playerRef.current = player;
 
-      onReady?.({
+      player.addEventListener("ui-update-current-time", (event) => {
+        const payload = event as { payload?: number };
+        const ms =
+          typeof payload.payload === "number"
+            ? payload.payload
+            : typeof event === "number"
+              ? event
+              : 0;
+        onTimeRef.current?.(ms);
+      });
+
+      const handle: ReplayPlayerHandle = {
         goto: (timeOffset, play) => player?.goto(timeOffset, play),
         play: () => player?.play(),
-      });
+      };
+
+      if (
+        typeof initialOffsetMs === "number" &&
+        Number.isFinite(initialOffsetMs)
+      ) {
+        player.goto(Math.max(0, initialOffsetMs), true);
+      }
+
+      onReady?.(handle);
     })();
 
     return () => {
       cancelled = true;
       playerRef.current = null;
       if (player) {
-        // rrweb-player is a Svelte component; typings omit $destroy.
         (player as unknown as { $destroy: () => void }).$destroy();
       }
       el.replaceChildren();
     };
-  }, [events, onReady]);
+  }, [events, onReady, initialOffsetMs]);
 
   return <div ref={containerRef} className="rrweb-player-host w-full" />;
 }

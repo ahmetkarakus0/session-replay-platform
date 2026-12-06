@@ -21,6 +21,10 @@ export interface ErrorGroupListItem {
   lastSeen: string; // ISO string
 }
 
+export interface ErrorGroupListResponse {
+  groups: ErrorGroupListItem[];
+}
+
 export interface ErrorOccurrenceDTO {
   id: number;
   sessionId: string | null;
@@ -31,10 +35,6 @@ export interface ErrorOccurrenceDTO {
   url?: string;
 }
 
-export interface ErrorGroupDetail extends ErrorGroupListItem {
-  occurrences: ErrorOccurrenceDTO[];
-}
-
 export interface SessionListItem {
   id: string;
   startedAt: string;
@@ -42,6 +42,11 @@ export interface SessionListItem {
   userRef?: string;
   hasError: boolean;
   errorCount: number;
+}
+
+export interface ErrorGroupDetail extends ErrorGroupListItem {
+  occurrences: ErrorOccurrenceDTO[];
+  sessions: SessionListItem[];
 }
 
 /** API chunk'ları açıp birleştirir */

@@ -5,6 +5,7 @@ import { LIMITS } from "@errorreplay/shared";
 import type { IngestResponse } from "@errorreplay/shared";
 import { loadConfig } from "./config.js";
 import { createPool, type Pool } from "./db.js";
+import { errorsRoutes } from "./errors/route.js";
 import { ingestRoutes } from "./ingest/route.js";
 import { sessionsRoutes } from "./sessions/route.js";
 
@@ -13,6 +14,8 @@ export interface BuildAppOpts {
   logger?: boolean;
   /** When true, register temporary unauthenticated read routes. */
   devReadApi?: boolean;
+  /** Temporary project scope for dashboard reads. */
+  devProjectKey?: string;
 }
 
 export async function buildApp(opts: BuildAppOpts): Promise<FastifyInstance> {
@@ -52,6 +55,10 @@ export async function buildApp(opts: BuildAppOpts): Promise<FastifyInstance> {
 
   if (opts.devReadApi) {
     await app.register(sessionsRoutes, { pool: opts.pool });
+    await app.register(errorsRoutes, {
+      pool: opts.pool,
+      projectKey: opts.devProjectKey ?? "pk_dev_local_0000000000000000",
+    });
   }
 
   return app;
@@ -60,7 +67,11 @@ export async function buildApp(opts: BuildAppOpts): Promise<FastifyInstance> {
 async function main(): Promise<void> {
   const config = loadConfig();
   const pool = createPool(config.databaseUrl);
-  const app = await buildApp({ pool, devReadApi: config.devReadApi });
+  const app = await buildApp({
+    pool,
+    devReadApi: config.devReadApi,
+    devProjectKey: config.devProjectKey,
+  });
 
   try {
     const address = await app.listen({ port: config.port, host: "0.0.0.0" });

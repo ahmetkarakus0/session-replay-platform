@@ -23,6 +23,7 @@ export type {
   Me,
   ProjectDTO,
   ErrorGroupListItem,
+  ErrorGroupListResponse,
   ErrorOccurrenceDTO,
   ErrorGroupDetail,
   SessionListItem,
