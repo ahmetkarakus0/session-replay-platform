@@ -1,0 +1,23 @@
+{
+  "name": "@errorreplay/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "@rrweb/types": "^2.3.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

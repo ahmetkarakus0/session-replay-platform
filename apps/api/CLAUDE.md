@@ -22,3 +22,8 @@ Node.js (Fastify) service.
 ## Decisions / Pitfalls
 - `tsconfig.json` has `"types": []`, so Node globals are only typed via transitive imports. If `process`/`Buffer` errors appear, set `"types": ["node"]`.
 - Native TS execution (`node src/index.ts`) does not support enums/namespaces/parameter properties; use `tsx` if needed.
+- `@errorreplay/shared` is a source-only yarn `link:` dependency (`../../packages/shared`) so edits stay live (yarn `file:` would copy). Importing its runtime constants needs `tsx` (or equivalent), not plain `node` type-stripping alone. Zod schemas for ingest belong here and should `satisfies` shared types — never put zod in shared.
+
+## Feature log
+- 2026-12-06 — Depend on `@errorreplay/shared` (`link:../../packages/shared`) for ingest/API contracts and LIMITS.
+  - Watch out: shared ships `.ts` source; prefer `tsx` when importing runtime values from it.

@@ -9,7 +9,11 @@ Next.js dashboard.
 - Replay player (rrweb-player): jump to error (~10s before), speed control, timeline markers, console panel
 
 ## Conventions
-_(To be filled as development progresses)_
+- Shared DTOs/types come from `@errorreplay/shared`, not redefined here.
 
 ## Decisions / Pitfalls
-_(To be filled as development progresses)_
+- `@errorreplay/shared` is linked via `file:../../packages/shared` and listed in `next.config.ts` `transpilePackages` (package has no build step).
+
+## Feature log
+- 2026-12-06 — Depend on `@errorreplay/shared`; enable `transpilePackages` so Next can compile its TS source.
+  - Why: shared is source-only (no emit); Next must transpile it.
