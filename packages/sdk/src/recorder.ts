@@ -8,6 +8,8 @@ export interface RecorderOptions {
 
 export interface RecorderHandle {
   stop: () => void;
+  /** rrweb timeline custom event; no-op if recording failed to start. */
+  addCustomEvent: (tag: string, payload: unknown) => void;
 }
 
 /**
@@ -16,6 +18,7 @@ export interface RecorderHandle {
  */
 export function startRecorder(opts: RecorderOptions): RecorderHandle {
   let stopFn: (() => void) | undefined;
+  let active = false;
 
   try {
     const stop = record({
@@ -28,7 +31,6 @@ export function startRecorder(opts: RecorderOptions): RecorderHandle {
       },
       maskAllInputs: true,
       blockSelector: "[data-no-record]",
-      // Keep payload smaller; full fidelity for clicks/inputs still retained.
       slimDOMOptions: "all",
       sampling: {
         mousemove: 100,
@@ -37,6 +39,7 @@ export function startRecorder(opts: RecorderOptions): RecorderHandle {
       },
     });
     stopFn = typeof stop === "function" ? stop : undefined;
+    active = true;
   } catch (err) {
     opts.onError?.(err);
   }
@@ -45,6 +48,15 @@ export function startRecorder(opts: RecorderOptions): RecorderHandle {
     stop() {
       try {
         stopFn?.();
+      } catch (err) {
+        opts.onError?.(err);
+      }
+      active = false;
+    },
+    addCustomEvent(tag, payload) {
+      if (!active) return;
+      try {
+        record.addCustomEvent(tag, payload);
       } catch (err) {
         opts.onError?.(err);
       }

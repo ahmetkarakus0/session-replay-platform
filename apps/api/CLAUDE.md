@@ -7,7 +7,7 @@ Node.js (Fastify) service.
 - Auth: register / login / logout / me (argon2, server-side session via httpOnly cookie)
 - Project CRUD (`allowed_origins`, `public_key`)
 - Dashboard data endpoints: `GET /errors`, `GET /errors/:group`, `GET /sessions/:id/events`
-- Error fingerprint: `hash(message + first frame of stack)`
+- Error fingerprint: `sha256(kind + normalizeMessage + firstFrame(stack))` (server-side only)
 
 ## Setup
 - Stack: Fastify 5, TypeScript, ESM (`"type": "module"`), yarn (`yarn.lock`), entry `src/index.ts`.
@@ -27,8 +27,11 @@ Node.js (Fastify) service.
 - Ingest body is `Content-Type: text/plain` (JSON string); custom parser + `bodyLimit = LIMITS.MAX_BODY_BYTES` → `413 payload_too_large`.
 
 ## Feature log
-- 2026-12-06 — `POST /ingest`: zod validate → `public_key` lookup → Origin vs `allowed_origins` → one transaction (session upsert + gzip chunk). Port default 4000; CORS echo only after origin passes (OPTIONS echoes Origin for preflight).
+- 2026-12-06 — Ingest writes `errors[]`: fingerprint → `error_groups` upsert → `errors` insert with `(session_id, batch_seq, batch_idx)` dedupe → bump group/session counts only on new rows. `offset_ms = max(0, ts - started_at)`; empty message → `(no message)`; ts outside ±24h clamped to now; meta JSON ≤ 4 KB.
+  - Why: SDK may retry the same seq; counters must not double. Fingerprint is server-only (`normalizeMessage` collapses digits/UUIDs; `firstFrame` strips line/col + query/hash).
+  - Watch out: partial unique index requires `ON CONFLICT (…) WHERE session_id IS NOT NULL`. `upsertSession` now returns `started_at` (epoch ms) for offsets.
+- 2026-12-06 — `POST /ingest`: zod validate → `public_key` lookup → Origin vs `allowed_origins` → one transaction (session upsert + gzip chunk + errors). Port default 4000; CORS echo only after origin passes (OPTIONS echoes Origin for preflight).
   - Why: SDK sends text/plain to skip preflight; empty `allowed_origins` rejects all; `seq === 0` requires `session` meta; `seq > 0` without a row → 400; cross-project session id → 400 (no leak) via `ON CONFLICT … WHERE project_id` so the other project is never written.
-  - Watch out: chunk insert `ON CONFLICT DO NOTHING RETURNING` — only then bump `chunk_count`/`byte_size`. `errors[]` validated but not written yet. Never SELECT `session_chunks.data` in list queries.
+  - Watch out: chunk insert `ON CONFLICT DO NOTHING RETURNING` — only then bump `chunk_count`/`byte_size`. Never SELECT `session_chunks.data` in list queries.
 - 2026-12-06 — Depend on `@errorreplay/shared` (`link:../../packages/shared`) for ingest/API contracts and LIMITS.
   - Watch out: shared ships `.ts` source; prefer `tsx` when importing runtime values from it.

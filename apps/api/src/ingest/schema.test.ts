@@ -44,4 +44,36 @@ describe("ingestRequestSchema", () => {
     const result = ingestRequestSchema.safeParse({ ...base, v: 2 });
     assert.equal(result.success, false);
   });
+
+  it("rejects oversized error meta JSON", () => {
+    const result = ingestRequestSchema.safeParse({
+      ...base,
+      errors: [
+        {
+          kind: "manual",
+          message: "x",
+          ts: Date.now(),
+          url: "http://localhost/",
+          meta: { blob: "x".repeat(5_000) },
+        },
+      ],
+    });
+    assert.equal(result.success, false);
+  });
+
+  it("accepts errors-only payload", () => {
+    const result = ingestRequestSchema.safeParse({
+      ...base,
+      events: [],
+      errors: [
+        {
+          kind: "js",
+          message: "boom",
+          ts: Date.now(),
+          url: "http://localhost/",
+        },
+      ],
+    });
+    assert.equal(result.success, true);
+  });
 });

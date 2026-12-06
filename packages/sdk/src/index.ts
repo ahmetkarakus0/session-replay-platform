@@ -1,11 +1,13 @@
 import { readConfig } from "./config.js";
 import { EventBuffer } from "./buffer.js";
+import { startCapture, type CaptureHandle } from "./capture.js";
 import { startRecorder, type RecorderHandle } from "./recorder.js";
 import { SessionManager } from "./session.js";
 import { Transport, USER_REF_MAX_LEN } from "./transport.js";
 
 export interface ErrorReplayApi {
   identify: (userId: string) => void;
+  captureException: (err: unknown, meta?: Record<string, unknown>) => void;
 }
 
 declare global {
@@ -20,6 +22,7 @@ let buffer: EventBuffer | undefined;
 let transport: Transport | undefined;
 let session: SessionManager | undefined;
 let recorder: RecorderHandle | undefined;
+let capture: CaptureHandle | undefined;
 let started = false;
 
 function debug(message: string, err?: unknown): void {
@@ -42,6 +45,22 @@ export function identify(userId: string): void {
     userRef = truncateUserRef(userId);
   } catch (err) {
     debug("identify failed", err);
+  }
+}
+
+/** Manually report an exception (`kind: "manual"`). */
+export function captureException(
+  err: unknown,
+  meta?: Record<string, unknown>,
+): void {
+  try {
+    if (capture) {
+      capture.captureException(err, meta);
+      return;
+    }
+    // SDK not fully started — still allow no-op safe call
+  } catch (e) {
+    debug("captureException failed", e);
   }
 }
 
@@ -116,6 +135,18 @@ function start(): void {
       },
     });
 
+    capture = startCapture({
+      pushError: (error) => {
+        buffer?.pushError(error);
+      },
+      addCustomEvent: (tag, payload) => {
+        recorder?.addCustomEvent(tag, payload);
+      },
+      scheduleFlush: () => {
+        buffer?.scheduleErrorFlush();
+      },
+    });
+
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", onVisibilityChange);
     }
@@ -129,7 +160,7 @@ function start(): void {
 
 function installGlobal(): void {
   if (typeof window === "undefined") return;
-  const api: ErrorReplayApi = { identify };
+  const api: ErrorReplayApi = { identify, captureException };
   window.ErrorReplay = api;
 }
 

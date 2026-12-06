@@ -4,6 +4,7 @@ import type { Transport, TransportBatch } from "./transport.js";
 export const FLUSH_INTERVAL_MS = 5_000;
 export const FLUSH_EVENT_THRESHOLD = 1_500;
 export const FLUSH_SIZE_BYTES = 200_000;
+export const ERROR_FLUSH_DEBOUNCE_MS = 1_000;
 
 export interface EventBufferOptions {
   transport: Transport;
@@ -28,6 +29,7 @@ export class EventBuffer {
   private errors: CapturedError[] = [];
   private estimatedBytes = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private errorFlushTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
 
   constructor(opts: EventBufferOptions) {
@@ -66,7 +68,18 @@ export class EventBuffer {
     this.estimatedBytes += estimateEventBytes(error);
     if (this.errors.length >= LIMITS.MAX_ERRORS_PER_BATCH) {
       this.flush();
+      return;
     }
+    this.scheduleErrorFlush();
+  }
+
+  /** Debounced flush so a crash soon after an error still ships the batch. */
+  scheduleErrorFlush(): void {
+    if (this.stopped || this.errorFlushTimer !== null) return;
+    this.errorFlushTimer = this.schedule(() => {
+      this.errorFlushTimer = null;
+      this.flush();
+    }, ERROR_FLUSH_DEBOUNCE_MS);
   }
 
   /** Drain buffer into transport. */
@@ -83,6 +96,10 @@ export class EventBuffer {
     this.events = [];
     this.errors = [];
     this.estimatedBytes = 0;
+    if (this.errorFlushTimer !== null) {
+      this.clearSchedule(this.errorFlushTimer);
+      this.errorFlushTimer = null;
+    }
     this.transport.enqueue(batch, opts);
     this.rearmTimer();
   }
@@ -92,6 +109,10 @@ export class EventBuffer {
     if (this.timer !== null) {
       this.clearSchedule(this.timer);
       this.timer = null;
+    }
+    if (this.errorFlushTimer !== null) {
+      this.clearSchedule(this.errorFlushTimer);
+      this.errorFlushTimer = null;
     }
   }
 

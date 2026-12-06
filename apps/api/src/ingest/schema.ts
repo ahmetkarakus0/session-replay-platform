@@ -7,6 +7,8 @@ import type {
 } from "@errorreplay/shared";
 import { z } from "zod";
 
+const META_MAX_JSON_BYTES = 4_096;
+
 /** rrweb events are opaque here; we only need timestamp for chunk bounds. */
 const replayEventSchema: z.ZodType<ReplayEvent> = z
   .object({
@@ -22,14 +24,34 @@ const sessionMetaSchema: z.ZodType<SessionMeta> = z.object({
   userAgent: z.string().max(2_000),
 });
 
-const capturedErrorSchema: z.ZodType<CapturedError> = z.object({
-  kind: z.enum(["js", "promise", "console", "manual"]),
-  message: z.string().max(LIMITS.MAX_MESSAGE_LEN),
-  stack: z.string().max(LIMITS.MAX_STACK_LEN).optional(),
-  ts: z.number().finite(),
-  url: z.string().max(8_000),
-  meta: z.record(z.string(), z.unknown()).optional(),
-}) as z.ZodType<CapturedError>;
+const capturedErrorSchema: z.ZodType<CapturedError> = z
+  .object({
+    kind: z.enum(["js", "promise", "console", "manual"]),
+    message: z.string().max(LIMITS.MAX_MESSAGE_LEN),
+    stack: z.string().max(LIMITS.MAX_STACK_LEN).optional(),
+    ts: z.number().finite(),
+    url: z.string().max(8_000),
+    meta: z.record(z.string(), z.unknown()).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.meta === undefined) return;
+    try {
+      const size = JSON.stringify(val.meta).length;
+      if (size > META_MAX_JSON_BYTES) {
+        ctx.addIssue({
+          code: "custom",
+          message: `meta JSON exceeds ${META_MAX_JSON_BYTES} bytes`,
+          path: ["meta"],
+        });
+      }
+    } catch {
+      ctx.addIssue({
+        code: "custom",
+        message: "meta is not JSON-serializable",
+        path: ["meta"],
+      });
+    }
+  }) as z.ZodType<CapturedError>;
 
 /**
  * Zod lives in the API only; cast keeps parity with shared IngestRequest under

@@ -6,6 +6,8 @@ PostgreSQL schema and migrations.
 `users`, `auth_sessions`, `projects`, `sessions`, `session_chunks` (gzip bytea), `errors`, `error_groups`
 
 ## Feature log
+- 2026-12-06 — Migration `0002_errors_dedupe.sql`: `errors.batch_seq` / `batch_idx` + partial unique index `(session_id, batch_seq, batch_idx) WHERE session_id IS NOT NULL` for ingest retry idempotency. Has `-- Up` / `-- Down` markers (unlike 0001).
+  - Why: SDK retries reuse the same seq; without dedupe, error_groups.count / sessions.error_count would inflate.
 - 2026-12-06 — Dev seed (`yarn seed` → `db/seed/seed.ts`): idempotent user `dev@errorreplay.local` + project `Dev Project` with fixed `public_key` `pk_dev_local_0000000000000000` and localhost origins (3000/5173/8080).
   - Why: unblock ingest/SDK/replay before auth UI; `projects.owner_id` FK requires a user. Password is `!seed-no-login` (not a valid argon2 hash → no login until step 7).
   - Watch out: re-running updates `allowed_origins` via `ON CONFLICT (public_key)`. Demo page Origin is `http://localhost:8080`; Vite demo `5173`; dashboard `3000`. API listens on **4000** (seed snippet `http://localhost:4000/sdk.js`). **`/sdk.js` is not served by the API yet** — use `packages/sdk` `yarn demo` (:8080) with `data-endpoint` pointing at ingest. Production API should reject `pk_dev_` keys later.

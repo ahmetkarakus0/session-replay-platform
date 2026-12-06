@@ -56,9 +56,14 @@ function defaultHandler(sql: string): Promise<QueryResult> {
   if (sql.includes("BEGIN") || sql.includes("COMMIT") || sql.includes("ROLLBACK")) {
     return Promise.resolve({ rows: [], rowCount: 0, command: "BEGIN", oid: 0, fields: [] });
   }
-  if (sql.includes("INSERT INTO sessions")) {
+  if (sql.includes("INSERT INTO sessions") || sql.includes("RETURNING project_id, started_at")) {
     return Promise.resolve({
-      rows: [{ project_id: PROJECT_ID }],
+      rows: [
+        {
+          project_id: PROJECT_ID,
+          started_at: new Date(1_700_000_000_000),
+        },
+      ],
       rowCount: 1,
       command: "INSERT",
       oid: 0,
@@ -74,7 +79,29 @@ function defaultHandler(sql: string): Promise<QueryResult> {
       fields: [],
     });
   }
-  if (sql.includes("chunk_count")) {
+  if (sql.includes("INSERT INTO error_groups")) {
+    return Promise.resolve({
+      rows: [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }],
+      rowCount: 1,
+      command: "INSERT",
+      oid: 0,
+      fields: [],
+    });
+  }
+  if (sql.includes("INSERT INTO errors")) {
+    return Promise.resolve({
+      rows: [{ id: "1" }],
+      rowCount: 1,
+      command: "INSERT",
+      oid: 0,
+      fields: [],
+    });
+  }
+  if (
+    sql.includes("chunk_count") ||
+    sql.includes("has_error") ||
+    sql.includes("error_groups SET count")
+  ) {
     return Promise.resolve({ rows: [], rowCount: 1, command: "UPDATE", oid: 0, fields: [] });
   }
   return Promise.resolve({ rows: [], rowCount: 0, command: "", oid: 0, fields: [] });

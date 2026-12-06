@@ -20,7 +20,7 @@ src/
 ```
 
 ## Conventions
-- **No runtime deps** beyond type-only `@rrweb/types`. **No zod here** — validation schemas live in `apps/api` and must `satisfies` these types so the SDK bundle stays free of zod.
+- **No runtime deps** beyond type-only `@rrweb/types`. **No zod here** — validation schemas live in `apps/api` and are typed as `z.ZodType<…>` against these types (plain `satisfies` breaks under `exactOptionalPropertyTypes`) so the SDK bundle stays free of zod.
 - Relative imports use `.js` extensions (nodenext / ESM).
 - Do not copy rrweb event shapes; alias `eventWithTime` as `ReplayEvent`.
 - Dates: epoch ms on ingest, ISO strings on dashboard API responses.
@@ -37,4 +37,4 @@ src/
 ## Feature log
 - 2026-12-06 — Initial `@errorreplay/shared` package: constants, ReplayEvent/ErrorKind, ingest + dashboard API contracts; wired into `apps/api` (`link:`) and `apps/web` (`file:` + `transpilePackages`).
   - Why: single source of truth before SDK/ingest implementation; source-only so SDK bundle stays tiny and zod stays out.
-  - Watch out: no zod in this package; `publicKey` must stay in body for sendBeacon; yarn must use `link:` (not `file:`) or the install copies and goes stale; sdk not wired yet (no package.json).
+  - Watch out: no zod in this package; `publicKey` must stay in body for sendBeacon; yarn must use `link:` (not `file:`) or the install copies and goes stale. SDK (`packages/sdk`) and API both consume this package.

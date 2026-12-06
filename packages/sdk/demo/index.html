@@ -85,6 +85,16 @@
       <button type="button" id="scroll-down">Scroll down</button>
     </div>
 
+    <h2>Errors</h2>
+    <p>Each button fires one captured kind (`js`, `promise`, `console`, `manual`).</p>
+    <div class="row">
+      <button type="button" id="err-throw">Throw (js)</button>
+      <button type="button" id="err-promise">Reject (promise)</button>
+      <button type="button" id="err-console">console.error</button>
+      <button type="button" id="err-manual">captureException</button>
+      <button type="button" id="err-group">User 123 / 456 (group)</button>
+    </div>
+
     <div class="secret" data-no-record>
       <strong>data-no-record</strong>
       <p>This block should appear empty / blocked in the recorded snapshot.</p>
@@ -116,6 +126,34 @@
       });
       document.getElementById("scroll-down").addEventListener("click", () => {
         document.getElementById("bottom").scrollIntoView({ behavior: "smooth" });
+      });
+      document.getElementById("err-throw").addEventListener("click", () => {
+        line("throw Error");
+        setTimeout(() => {
+          throw new Error("demo throw: something broke");
+        }, 0);
+      });
+      document.getElementById("err-promise").addEventListener("click", () => {
+        line("unhandled rejection");
+        Promise.reject(new Error("demo promise rejected"));
+      });
+      document.getElementById("err-console").addEventListener("click", () => {
+        line("console.error");
+        console.error("demo console error", { code: 42 });
+      });
+      document.getElementById("err-manual").addEventListener("click", () => {
+        line("captureException");
+        window.ErrorReplay &&
+          window.ErrorReplay.captureException(new Error("demo manual capture"), {
+            source: "demo-button",
+          });
+      });
+      document.getElementById("err-group").addEventListener("click", () => {
+        const n = Math.random() < 0.5 ? 123 : 456;
+        line("throw User " + n);
+        setTimeout(() => {
+          throw new Error("User " + n + " not found");
+        }, 0);
       });
     </script>
   </body>
