@@ -58,14 +58,14 @@ async function ErrorDetail({
           {group.message}
         </h1>
         <p className="text-sm text-[var(--muted)]">
-          İlk: {formatDateTime(group.firstSeen)} · Son:{" "}
+          First: {formatDateTime(group.firstSeen)} · Last:{" "}
           {formatDateTime(group.lastSeen)}
         </p>
       </header>
 
       {latestStack && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">Stack (son oluşum)</h2>
+          <h2 className="text-sm font-semibold">Stack (latest occurrence)</h2>
           <pre className="overflow-x-auto rounded border border-[var(--border)] bg-[var(--surface)] p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
             {latestStack}
           </pre>
@@ -74,16 +74,16 @@ async function ErrorDetail({
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold">
-          Oluşumlar ({group.occurrences.length})
+          Occurrences ({group.occurrences.length})
         </h2>
         {group.occurrences.length === 0 ? (
-          <p className="text-sm text-[var(--muted)]">Kayıt yok.</p>
+          <p className="text-sm text-[var(--muted)]">No records.</p>
         ) : (
           <div className="overflow-x-auto rounded border border-[var(--border)] bg-[var(--surface)]">
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead className="border-b border-[var(--border)] text-[var(--muted)]">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Zaman</th>
+                  <th className="px-3 py-2 font-medium">Time</th>
                   <th className="px-3 py-2 font-medium">URL</th>
                   <th className="px-3 py-2 font-medium">Offset</th>
                   <th className="px-3 py-2 font-medium" />
@@ -110,7 +110,7 @@ async function ErrorDetail({
                           href={`/replay?session=${o.sessionId}&t=${occurredAtEpochMs(o.occurredAt)}`}
                           className="font-medium underline-offset-2 hover:underline"
                         >
-                          İzle
+                          Watch
                         </Link>
                       ) : (
                         <span className="text-[var(--muted)]">—</span>
@@ -126,19 +126,19 @@ async function ErrorDetail({
 
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold">
-          İlgili session&apos;lar ({group.sessions.length})
+          Related sessions ({group.sessions.length})
         </h2>
         {group.sessions.length === 0 ? (
-          <p className="text-sm text-[var(--muted)]">Session yok.</p>
+          <p className="text-sm text-[var(--muted)]">No sessions.</p>
         ) : (
           <div className="overflow-x-auto rounded border border-[var(--border)] bg-[var(--surface)]">
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead className="border-b border-[var(--border)] text-[var(--muted)]">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Başlangıç</th>
+                  <th className="px-3 py-2 font-medium">Started</th>
                   <th className="px-3 py-2 font-medium">URL</th>
                   <th className="px-3 py-2 font-medium">User</th>
-                  <th className="px-3 py-2 font-medium">Hatalar</th>
+                  <th className="px-3 py-2 font-medium">Errors</th>
                   <th className="px-3 py-2 font-medium" />
                 </tr>
               </thead>
@@ -174,7 +174,7 @@ async function ErrorDetail({
                           href={href}
                           className="font-medium underline-offset-2 hover:underline"
                         >
-                          İzle
+                          Watch
                         </Link>
                       </td>
                     </tr>
@@ -194,7 +194,7 @@ export default function ErrorGroupPage({ params }: Props) {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8">
       <Suspense
         fallback={
-          <span className="text-sm text-[var(--muted)]">← Hatalar</span>
+          <span className="text-sm text-[var(--muted)]">← Errors</span>
         }
       >
         <BackLink params={params} />
@@ -217,7 +217,7 @@ async function BackLink({
       href={`/projects/${id}/errors`}
       className="text-sm text-[var(--muted)] hover:text-[var(--foreground)]"
     >
-      ← Hatalar
+      ← Errors
     </Link>
   );
 }

@@ -31,7 +31,7 @@ export function EditProjectForm({
         </p>
       )}
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">Ad</span>
+        <span className="font-medium">Name</span>
         <input
           name="name"
           required
@@ -50,7 +50,7 @@ export function EditProjectForm({
         />
         {allowedOrigins.length === 0 && (
           <span className="text-xs text-[var(--danger-fg)]">
-            Boş liste: SDK kayıtları reddedilir.
+            Empty list: SDK ingest will be rejected.
           </span>
         )}
       </label>
@@ -59,7 +59,7 @@ export function EditProjectForm({
         disabled={pending}
         className="self-start rounded bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-fg)] hover:opacity-90 disabled:opacity-60"
       >
-        {pending ? "Kaydediliyor…" : "Kaydet"}
+        {pending ? "Saving…" : "Save"}
       </button>
     </form>
   );

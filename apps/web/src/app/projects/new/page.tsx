@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { NewProjectForm } from "./NewProjectForm";
 
-export const metadata = { title: "Yeni proje" };
+export const metadata = { title: "New project" };
 
 export default function NewProjectPage() {
   return (
@@ -10,12 +10,13 @@ export default function NewProjectPage() {
         href="/projects"
         className="text-sm text-[var(--muted)] hover:text-[var(--foreground)]"
       >
-        ← Projeler
+        ← Projects
       </Link>
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Yeni proje</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">New project</h1>
         <p className="text-sm text-[var(--muted)]">
-          Public key otomatik üretilir; origin listesini sonra da düzenleyebilirsin.
+          A public key is generated automatically; you can edit the origin list
+          later.
         </p>
       </header>
       <NewProjectForm />

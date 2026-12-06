@@ -14,13 +14,13 @@ function apiBaseUrl(): string {
 function mapAuthError(code: string | undefined): string {
   switch (code) {
     case "invalid_credentials":
-      return "E-posta veya parola hatalı.";
+      return "Incorrect email or password.";
     case "too_many_attempts":
-      return "Çok fazla başarısız deneme. Bir süre sonra tekrar dene.";
+      return "Too many failed attempts. Try again later.";
     case "invalid_input":
-      return "Geçersiz giriş. E-posta ve parolayı kontrol et.";
+      return "Invalid input. Check your email and password.";
     default:
-      return "Giriş başarısız. Tekrar dene.";
+      return "Login failed. Please try again.";
   }
 }
 
@@ -33,7 +33,7 @@ export async function loginAction(
   const next = String(formData.get("next") ?? "").trim() || "/projects";
 
   if (!email || !password) {
-    return { error: "E-posta ve parola gerekli." };
+    return { error: "Email and password are required." };
   }
 
   let res: Response;
@@ -45,7 +45,7 @@ export async function loginAction(
       cache: "no-store",
     });
   } catch {
-    return { error: "API'ye ulaşılamadı. API çalışıyor mu?" };
+    return { error: "Could not reach the API. Is it running?" };
   }
 
   if (!res.ok) {
@@ -61,7 +61,7 @@ export async function loginAction(
 
   const set = await setSessionCookieFromApi(res.headers);
   if (!set) {
-    return { error: "Oturum çerezi alınamadı." };
+    return { error: "Could not set the session cookie." };
   }
 
   const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/projects";

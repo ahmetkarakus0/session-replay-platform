@@ -4,7 +4,7 @@ import { useState } from "react";
 
 export function CopyButton({
   text,
-  label = "Kopyala",
+  label = "Copy",
 }: {
   text: string;
   label?: string;
@@ -25,9 +25,9 @@ export function CopyButton({
     <button
       type="button"
       onClick={onCopy}
-      className="rounded border border-[var(--border)] px-2 py-1 text-xs font-medium hover:bg-[var(--background)]"
+      className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--background)]"
     >
-      {copied ? "Kopyalandı" : label}
+      {copied ? "Copied" : label}
     </button>
   );
 }

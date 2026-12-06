@@ -14,11 +14,11 @@ function apiBaseUrl(): string {
 function mapAuthError(code: string | undefined): string {
   switch (code) {
     case "email_taken":
-      return "Bu e-posta zaten kayıtlı.";
+      return "This email is already registered.";
     case "invalid_input":
-      return "Geçersiz giriş. E-posta biçimi ve parola (8–128 karakter) gerekli.";
+      return "Invalid input. Email format and password (8–128 characters) are required.";
     default:
-      return "Kayıt başarısız. Tekrar dene.";
+      return "Sign up failed. Please try again.";
   }
 }
 
@@ -30,7 +30,7 @@ export async function registerAction(
   const password = String(formData.get("password") ?? "");
 
   if (!email || !password) {
-    return { error: "E-posta ve parola gerekli." };
+    return { error: "Email and password are required." };
   }
 
   let res: Response;
@@ -42,7 +42,7 @@ export async function registerAction(
       cache: "no-store",
     });
   } catch {
-    return { error: "API'ye ulaşılamadı. API çalışıyor mu?" };
+    return { error: "Could not reach the API. Is it running?" };
   }
 
   if (!res.ok) {
@@ -58,7 +58,7 @@ export async function registerAction(
 
   const set = await setSessionCookieFromApi(res.headers);
   if (!set) {
-    return { error: "Oturum çerezi alınamadı." };
+    return { error: "Could not set the session cookie." };
   }
 
   redirect("/projects");

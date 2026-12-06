@@ -37,7 +37,7 @@ export function ConsolePanel({ markers, currentTimeMs, onJump }: Props) {
       </h2>
       {markers.length === 0 ? (
         <p className="text-sm text-[var(--muted)]">
-          er:error / er:console kaydı yok.
+          No er:error / er:console records.
         </p>
       ) : (
         <ul

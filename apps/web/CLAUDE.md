@@ -24,10 +24,13 @@ Next.js dashboard.
 - Jump-to-error uses **epoch ms** query `t` (`/replay?session=&t=`): player offset = `t − events[0].timestamp`, then `goto(max(0, offset − 10_000))`. Do not use DB `offset_ms` for seeking (different base: session.started_at).
 
 ## Feature log
+- 2026-12-06 — Root chrome: hide nav on `/login` `/register` via `AppHeaderGate` (`usePathname`) wrapped in `<Suspense fallback={<AppHeader />}>`; page `children` stay outside the boundary.
+  - Why: Cache Components blocks `usePathname` in the root layout without a Suspense boundary; wrapping only the header leaf keeps the shell non-empty.
+  - Watch out: do not put `{children}` inside the pathname Suspense fallback.
 - 2026-12-06 — Auth + projects UI: `/login` `/register`, `proxy.ts`, cookie forward in `lib/api` + replay proxy, `/projects` CRUD/snippet, errors under `/projects/[id]/errors*`, `/session-expired` clears stale cookie.
   - Why: wire dashboard to cookie sessions; optimistic gate in proxy, authoritative check on API 401.
   - Watch out: Server Actions must re-set `er_session` on the Next origin from API `Set-Cookie`; `cookies()` readers need Suspense under cacheComponents.
-- 2026-12-06 — Dashboard shell: error groups + detail (occurrences + related sessions + İzle links), console panel synced via `ui-update-current-time`, `t` seek on replay.
+- 2026-12-06 — Dashboard shell: error groups + detail (occurrences + related sessions + Watch links), console panel synced via `ui-update-current-time`, `t` seek on replay.
   - Watch out: `skipInactive: true` can skew wall-clock vs player time; confirm jump via console markers.
 - 2026-12-06 — `/replay` early player: session id input/`?session=`, proxy fetch, rrweb-player, `er:error`/`er:console` marker list with jump (~10s before).
   - Watch out: need ≥2 events + one full snapshot (type 2) or player is skipped with a clear message; keep player client-only.

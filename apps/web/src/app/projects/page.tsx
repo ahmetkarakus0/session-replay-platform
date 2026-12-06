@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ApiUnavailableError, fetchProjects } from "@/lib/api";
 import type { ProjectDTO } from "@/lib/shared";
 
-export const metadata = { title: "Projeler" };
+export const metadata = { title: "Projects" };
 
 function ListSkeleton() {
   return (
@@ -23,13 +23,13 @@ function ProjectList({ projects }: { projects: ProjectDTO[] }) {
     return (
       <div className="rounded border border-[var(--border)] bg-[var(--surface)] px-4 py-8 text-center">
         <p className="text-sm text-[var(--muted)]">
-          Henüz proje yok. SDK snippet&apos;i almak için bir proje oluştur.
+          No projects yet. Create one to get an SDK snippet.
         </p>
         <Link
           href="/projects/new"
           className="mt-4 inline-block rounded bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-fg)]"
         >
-          Proje oluştur
+          Create project
         </Link>
       </div>
     );
@@ -64,7 +64,7 @@ async function ProjectsBody() {
         ? err.message
         : err instanceof Error
           ? err.message
-          : "Liste yüklenemedi.";
+          : "Failed to load list.";
     return (
       <p className="rounded border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-fg)]">
         {message}
@@ -79,16 +79,16 @@ export default function ProjectsPage() {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Projeler</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
           <p className="text-sm text-[var(--muted)]">
-            Projelerini yönet; her biri kendi public key ve origin listesine sahip.
+            Manage your projects; each has its own public key and origin list.
           </p>
         </div>
         <Link
           href="/projects/new"
           className="rounded bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-fg)] hover:opacity-90"
         >
-          Yeni proje
+          New project
         </Link>
       </header>
       <Suspense fallback={<ListSkeleton />}>

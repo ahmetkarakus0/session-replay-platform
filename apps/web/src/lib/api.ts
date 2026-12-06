@@ -10,7 +10,7 @@ import type {
 } from "@/lib/shared";
 
 export class ApiUnavailableError extends Error {
-  constructor(message = "API'ye ulaşılamadı. API çalışıyor mu?") {
+  constructor(message = "Could not reach the API. Is it running?") {
     super(message);
     this.name = "ApiUnavailableError";
   }
@@ -61,7 +61,7 @@ export async function fetchProjects(): Promise<ProjectListResponse> {
     throw new ApiUnavailableError();
   }
   if (!res.ok) {
-    throw new Error(`Projeler yüklenemedi (HTTP ${res.status}).`);
+    throw new Error(`Failed to load projects (HTTP ${res.status}).`);
   }
   return (await res.json()) as ProjectListResponse;
 }
@@ -74,7 +74,7 @@ export async function fetchProject(id: string): Promise<ProjectDTO> {
     throw new ApiUnavailableError();
   }
   if (!res.ok) {
-    throw new Error(`Proje yüklenemedi (HTTP ${res.status}).`);
+    throw new Error(`Failed to load project (HTTP ${res.status}).`);
   }
   return (await res.json()) as ProjectDTO;
 }
@@ -92,7 +92,7 @@ export async function fetchErrorGroups(
     throw new ApiUnavailableError();
   }
   if (!res.ok) {
-    throw new Error(`Hata listesi yüklenemedi (HTTP ${res.status}).`);
+    throw new Error(`Failed to load error list (HTTP ${res.status}).`);
   }
   return (await res.json()) as ErrorGroupListResponse;
 }
@@ -112,7 +112,7 @@ export async function fetchErrorGroup(
     throw new ApiUnavailableError();
   }
   if (!res.ok) {
-    throw new Error(`Hata detayı yüklenemedi (HTTP ${res.status}).`);
+    throw new Error(`Failed to load error detail (HTTP ${res.status}).`);
   }
   return (await res.json()) as ErrorGroupDetail;
 }

@@ -41,7 +41,7 @@ export async function createProjectAction(
     .filter(Boolean);
 
   if (!name) {
-    return { error: "Proje adı gerekli." };
+    return { error: "Project name is required." };
   }
 
   let res: Response;
@@ -52,23 +52,23 @@ export async function createProjectAction(
         : { name };
     res = await apiJson("/projects", "POST", body);
   } catch {
-    return { error: "API'ye ulaşılamadı." };
+    return { error: "Could not reach the API." };
   }
 
   if (res.status === 401) {
     redirect("/session-expired");
   }
   if (!res.ok) {
-    let msg = "Proje oluşturulamadı.";
+    let msg = "Could not create project.";
     try {
       const data = (await res.json()) as {
         error?: string;
         value?: string;
       };
       if (data.error === "invalid_origin") {
-        msg = `Geçersiz origin: ${data.value ?? ""}`;
+        msg = `Invalid origin: ${data.value ?? ""}`;
       } else if (data.error === "invalid_input") {
-        msg = "Geçersiz giriş.";
+        msg = "Invalid input.";
       }
     } catch {
       /* ignore */
@@ -93,7 +93,7 @@ export async function updateProjectAction(
     .filter(Boolean);
 
   if (!id || !name) {
-    return { error: "Proje adı gerekli." };
+    return { error: "Project name is required." };
   }
 
   let res: Response;
@@ -103,24 +103,24 @@ export async function updateProjectAction(
       allowedOrigins,
     });
   } catch {
-    return { error: "API'ye ulaşılamadı." };
+    return { error: "Could not reach the API." };
   }
 
   if (res.status === 401) {
     redirect("/session-expired");
   }
   if (res.status === 404) {
-    return { error: "Proje bulunamadı." };
+    return { error: "Project not found." };
   }
   if (!res.ok) {
-    let msg = "Güncelleme başarısız.";
+    let msg = "Update failed.";
     try {
       const data = (await res.json()) as {
         error?: string;
         value?: string;
       };
       if (data.error === "invalid_origin") {
-        msg = `Geçersiz origin: ${data.value ?? ""}`;
+        msg = `Invalid origin: ${data.value ?? ""}`;
       }
     } catch {
       /* ignore */

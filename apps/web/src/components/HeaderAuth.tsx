@@ -9,10 +9,10 @@ export async function HeaderAuth() {
     return (
       <div className="ml-auto flex items-center gap-3 text-[var(--muted)]">
         <Link href="/login" className="hover:text-[var(--foreground)]">
-          Giriş
+          Log in
         </Link>
         <Link href="/register" className="hover:text-[var(--foreground)]">
-          Kayıt
+          Sign up
         </Link>
       </div>
     );
@@ -26,7 +26,7 @@ export async function HeaderAuth() {
           type="submit"
           className="text-[var(--muted)] hover:text-[var(--foreground)]"
         >
-          Çıkış
+          Log out
         </button>
       </form>
     </div>

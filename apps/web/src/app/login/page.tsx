@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
 import { LoginForm } from "./LoginForm";
 
-export const metadata = { title: "Giriş" };
+export const metadata = { title: "Log in" };
 
 async function Gate({
   searchParams,
@@ -29,12 +29,12 @@ export default function LoginPage({
   return (
     <div className="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-16">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Giriş</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Log in</h1>
         <p className="text-sm text-[var(--muted)]">
-          Dashboard&apos;a erişmek için oturum aç.
+          Sign in to access the dashboard.
         </p>
       </header>
-      <Suspense fallback={<p className="text-sm text-[var(--muted)]">Yükleniyor…</p>}>
+      <Suspense fallback={<p className="text-sm text-[var(--muted)]">Loading…</p>}>
         <Gate searchParams={searchParams} />
       </Suspense>
     </div>

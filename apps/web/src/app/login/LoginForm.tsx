@@ -20,7 +20,7 @@ export function LoginForm({
       <input type="hidden" name="next" value={next} />
       {reason === "expired" && !state.error && (
         <p className="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--muted)]">
-          Oturumun süresi doldu. Tekrar giriş yap.
+          Your session has expired. Please log in again.
         </p>
       )}
       {state.error && (
@@ -29,7 +29,7 @@ export function LoginForm({
         </p>
       )}
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">E-posta</span>
+        <span className="font-medium">Email</span>
         <input
           name="email"
           type="email"
@@ -39,7 +39,7 @@ export function LoginForm({
         />
       </label>
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">Parola</span>
+        <span className="font-medium">Password</span>
         <input
           name="password"
           type="password"
@@ -54,12 +54,12 @@ export function LoginForm({
         disabled={pending}
         className="rounded bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-fg)] hover:opacity-90 disabled:opacity-60"
       >
-        {pending ? "Giriş yapılıyor…" : "Giriş yap"}
+        {pending ? "Signing in…" : "Log in"}
       </button>
       <p className="text-sm text-[var(--muted)]">
-        Hesabın yok mu?{" "}
+        Don&apos;t have an account?{" "}
         <Link href="/register" className="underline-offset-2 hover:underline">
-          Kayıt ol
+          Sign up
         </Link>
       </p>
     </form>

@@ -7,7 +7,7 @@ import type { ErrorGroupListItem } from "@/lib/shared";
 
 type Props = { params: Promise<{ id: string }> };
 
-export const metadata = { title: "Hatalar" };
+export const metadata = { title: "Errors" };
 
 function ListSkeleton() {
   return (
@@ -32,7 +32,7 @@ function ErrorTable({
   if (groups.length === 0) {
     return (
       <p className="rounded border border-[var(--border)] bg-[var(--surface)] px-4 py-6 text-sm text-[var(--muted)]">
-        Henüz hata yok. Demo sayfasını çalıştırıp hata butonlarına bas.
+        No errors yet. Run the demo page and trigger the error buttons.
       </p>
     );
   }
@@ -42,11 +42,11 @@ function ErrorTable({
       <table className="w-full min-w-[40rem] text-left text-sm">
         <thead className="border-b border-[var(--border)] text-[var(--muted)]">
           <tr>
-            <th className="px-3 py-2 font-medium">Mesaj</th>
+            <th className="px-3 py-2 font-medium">Message</th>
             <th className="px-3 py-2 font-medium">Kind</th>
             <th className="px-3 py-2 font-medium">Count</th>
-            <th className="px-3 py-2 font-medium">İlk</th>
-            <th className="px-3 py-2 font-medium">Son</th>
+            <th className="px-3 py-2 font-medium">First</th>
+            <th className="px-3 py-2 font-medium">Last</th>
           </tr>
         </thead>
         <tbody>
@@ -92,7 +92,7 @@ async function ErrorList({ params }: { params: Promise<{ id: string }> }) {
         ? err.message
         : err instanceof Error
           ? err.message
-          : "Liste yüklenemedi.";
+          : "Failed to load list.";
     return (
       <p className="rounded border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-fg)]">
         {message}
@@ -112,16 +112,17 @@ export default function ProjectErrorsPage({ params }: Props) {
             href="/projects"
             className="text-sm text-[var(--muted)]"
           >
-            ← Proje
+            ← Project
           </Link>
         }
       >
         <BackLink params={params} />
       </Suspense>
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Hatalar</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Errors</h1>
         <p className="text-sm text-[var(--muted)]">
-          Son görülen hata grupları. Detaya tıklayıp ilgili kaydı izle.
+          Recently seen error groups. Open a detail to watch the related
+          recording.
         </p>
       </header>
       <Suspense fallback={<ListSkeleton />}>
@@ -138,7 +139,7 @@ async function BackLink({ params }: { params: Promise<{ id: string }> }) {
       href={`/projects/${id}`}
       className="text-sm text-[var(--muted)] hover:text-[var(--foreground)]"
     >
-      ← Proje
+      ← Project
     </Link>
   );
 }

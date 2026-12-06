@@ -19,7 +19,7 @@ export function NewProjectForm() {
         </p>
       )}
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">Ad</span>
+        <span className="font-medium">Name</span>
         <input
           name="name"
           required
@@ -29,7 +29,7 @@ export function NewProjectForm() {
         />
       </label>
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">Allowed origins (opsiyonel)</span>
+        <span className="font-medium">Allowed origins (optional)</span>
         <textarea
           name="allowedOrigins"
           rows={4}
@@ -37,7 +37,8 @@ export function NewProjectForm() {
           className="rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-mono text-xs outline-none focus:border-[var(--muted)]"
         />
         <span className="text-xs text-[var(--muted)]">
-          Satır veya virgülle ayır. Boş bırakırsan SDK kayıtları reddedilir.
+          Separate with newlines or commas. Leave empty and SDK ingest will be
+          rejected.
         </span>
       </label>
       <button
@@ -45,7 +46,7 @@ export function NewProjectForm() {
         disabled={pending}
         className="self-start rounded bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-fg)] hover:opacity-90 disabled:opacity-60"
       >
-        {pending ? "Oluşturuluyor…" : "Oluştur"}
+        {pending ? "Creating…" : "Create"}
       </button>
     </form>
   );

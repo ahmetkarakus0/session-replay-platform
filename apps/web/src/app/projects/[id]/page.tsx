@@ -52,7 +52,7 @@ async function ProjectDetail({ params }: { params: Promise<{ id: string }> }) {
           href={`/projects/${project.id}/errors`}
           className="rounded bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-fg)] hover:opacity-90"
         >
-          Hatalar
+          Errors
         </Link>
       </header>
 
@@ -77,7 +77,7 @@ async function ProjectDetail({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold">Ayarlar</h2>
+        <h2 className="text-sm font-semibold">Settings</h2>
         <EditProjectForm
           id={project.id}
           name={project.name}
@@ -95,7 +95,7 @@ export default function ProjectPage({ params }: Props) {
         href="/projects"
         className="text-sm text-[var(--muted)] hover:text-[var(--foreground)]"
       >
-        ← Projeler
+        ← Projects
       </Link>
       <Suspense fallback={<DetailSkeleton />}>
         <ProjectDetail params={params} />

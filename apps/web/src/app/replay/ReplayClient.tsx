@@ -67,7 +67,7 @@ export function ReplayClient() {
     if (!UUID_RE.test(sessionId)) {
       return {
         status: "error",
-        message: "Geçersiz session id (UUID bekleniyor).",
+        message: "Invalid session id (UUID expected).",
       };
     }
     if (fetched?.id === sessionId) return fetched.state;
@@ -104,7 +104,7 @@ export function ReplayClient() {
         if (res.status === 404) {
           setFetched({
             id: sessionId,
-            state: { status: "error", message: "Session bulunamadı." },
+            state: { status: "error", message: "Session not found." },
           });
           return;
         }
@@ -113,7 +113,7 @@ export function ReplayClient() {
             id: sessionId,
             state: {
               status: "error",
-              message: "Geçersiz session id (UUID bekleniyor).",
+              message: "Invalid session id (UUID expected).",
             },
           });
           return;
@@ -123,7 +123,7 @@ export function ReplayClient() {
             id: sessionId,
             state: {
               status: "error",
-              message: "API'ye ulaşılamadı (502). API çalışıyor mu?",
+              message: "Could not reach the API (502). Is it running?",
             },
           });
           return;
@@ -133,7 +133,7 @@ export function ReplayClient() {
             id: sessionId,
             state: {
               status: "error",
-              message: `Yükleme başarısız (HTTP ${res.status}).`,
+              message: `Load failed (HTTP ${res.status}).`,
             },
           });
           return;
@@ -149,7 +149,7 @@ export function ReplayClient() {
             state: {
               status: "error",
               message:
-                "Kayıt oynatılamıyor: en az 2 event ve bir full snapshot gerekli.",
+                "Recording cannot be played: need at least 2 events and one full snapshot.",
             },
           });
           return;
@@ -167,7 +167,7 @@ export function ReplayClient() {
             message:
               err instanceof Error
                 ? err.message
-                : "Beklenmeyen bir hata oluştu.",
+                : "An unexpected error occurred.",
           },
         });
       }
@@ -222,8 +222,8 @@ export function ReplayClient() {
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Session replay</h1>
         <p className="text-sm text-[var(--muted)]">
-          Session id veya hata detayındaki İzle bağlantısıyla kaydı aç. Console
-          satırına tıklayarak atla.
+          Open a recording with a session id or the Watch link from an error
+          detail. Click a console row to jump.
         </p>
       </header>
 
@@ -243,15 +243,17 @@ export function ReplayClient() {
           type="submit"
           className="rounded bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-fg)] hover:opacity-90"
         >
-          Yükle
+          Load
         </button>
       </form>
 
       {viewState === "idle" && (
-        <p className="text-sm text-[var(--muted)]">Bir session id girerek başla.</p>
+        <p className="text-sm text-[var(--muted)]">
+          Enter a session id to get started.
+        </p>
       )}
       {viewState !== "idle" && viewState.status === "loading" && (
-        <p className="text-sm text-[var(--muted)]">Yükleniyor…</p>
+        <p className="text-sm text-[var(--muted)]">Loading…</p>
       )}
       {viewState !== "idle" && viewState.status === "error" && (
         <p className="rounded border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-fg)]">
