@@ -2,6 +2,9 @@
 
 Mini session replay + error tracking platform. Add a browser SDK via a script tag; it records DOM/clicks/console errors and sends them to the ingest API. From the dashboard you can watch the user session around an error like a video.
 
+[screen-capture.webm](https://github.com/user-attachments/assets/4be8be61-5261-4226-8248-9fad87c509d7)
+
+
 **Stack:** TypeScript, Next.js, Node.js (Fastify), PostgreSQL, rrweb.
 
 ## Demo
