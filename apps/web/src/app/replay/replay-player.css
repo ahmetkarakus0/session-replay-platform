@@ -1,0 +1,51 @@
+/* Dark controller bar. rrweb scopes rules as `.rr-controller.svelte-xxx.svelte-xxx`
+   (higher specificity than a plain descendant), so !important is required. */
+.rrweb-player-host .rr-controller {
+  background: #111111 !important;
+  color: #ffffff !important;
+}
+
+.rrweb-player-host .rr-timeline__time {
+  color: #ffffff !important;
+}
+
+.rrweb-player-host .rr-progress {
+  background: #3a3a3a !important;
+  border-top-color: #111111 !important;
+  border-bottom-color: #111111 !important;
+}
+
+.rrweb-player-host .rr-progress__step {
+  background: #6b6b6b !important;
+}
+
+.rrweb-player-host .rr-controller__btns button {
+  color: #ffffff !important;
+}
+
+.rrweb-player-host .rr-controller__btns button:active {
+  background: #2a2a2a !important;
+}
+
+.rrweb-player-host .rr-controller__btns button.active {
+  color: #111111 !important;
+  background: #ffffff !important;
+}
+
+.rrweb-player-host .switch .label {
+  color: #ffffff !important;
+}
+
+.rrweb-player-host .rr-controller svg,
+.rrweb-player-host .rr-controller .icon,
+.rrweb-player-host .rr-controller svg path {
+  color: #ffffff !important;
+  fill: #ffffff !important;
+}
+
+.rrweb-player-host .rr-controller__btns button.active svg,
+.rrweb-player-host .rr-controller__btns button.active .icon,
+.rrweb-player-host .rr-controller__btns button.active svg path {
+  color: #111111 !important;
+  fill: #111111 !important;
+}

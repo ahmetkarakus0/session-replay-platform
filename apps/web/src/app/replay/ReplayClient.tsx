@@ -218,7 +218,7 @@ export function ReplayClient() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">Session replay</h1>
         <p className="text-sm text-[var(--muted)]">
@@ -263,7 +263,7 @@ export function ReplayClient() {
 
       {viewState !== "idle" && viewState.status === "ready" && (
         <div className="flex flex-col gap-4 lg:flex-row">
-          <div className="min-w-0 flex-1 overflow-hidden rounded border border-[var(--border)] bg-[var(--surface)] p-2">
+          <div className="min-w-0 flex-1 overflow-x-auto rounded border border-[var(--border)] bg-[var(--surface)] p-2">
             <ReplayPlayer
               events={viewState.events}
               onReady={onReady}
