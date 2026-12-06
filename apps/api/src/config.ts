@@ -1,6 +1,17 @@
 export interface Config {
   databaseUrl: string;
   port: number;
+  /** Temporary unauthenticated read endpoints (GET /sessions/:id/events). Remove when cookie auth lands. */
+  devReadApi: boolean;
+}
+
+function parseDevReadApi(env: NodeJS.ProcessEnv): boolean {
+  const raw = env.DEV_READ_API;
+  if (raw !== undefined) {
+    const v = raw.trim().toLowerCase();
+    return v === "1" || v === "true" || v === "yes";
+  }
+  return env.NODE_ENV !== "production";
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -15,5 +26,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`PORT must be an integer 1–65535, got: ${portRaw}`);
   }
 
-  return { databaseUrl, port };
+  return {
+    databaseUrl,
+    port,
+    devReadApi: parseDevReadApi(env),
+  };
 }

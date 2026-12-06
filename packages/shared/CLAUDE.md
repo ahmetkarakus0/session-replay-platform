@@ -35,6 +35,8 @@ src/
 - Do not add a build step or publish this package (out of MVP).
 
 ## Feature log
+- 2026-12-06 — `SessionEventsResponse` consumed by API `GET /sessions/:id/events`: chunks ordered by `seq`, gunzipped server-side, returned as flat `{ events: ReplayEvent[] }` JSON (not gzipped to the client).
+  - Watch out: web Turbopack cannot follow package-entry NodeNext `.js` imports; web re-exports via `apps/web/src/lib/shared.ts` until that is fixed.
 - 2026-12-06 — Initial `@errorreplay/shared` package: constants, ReplayEvent/ErrorKind, ingest + dashboard API contracts; wired into `apps/api` (`link:`) and `apps/web` (`file:` + `transpilePackages`).
   - Why: single source of truth before SDK/ingest implementation; source-only so SDK bundle stays tiny and zod stays out.
   - Watch out: no zod in this package; `publicKey` must stay in body for sendBeacon; yarn must use `link:` (not `file:`) or the install copies and goes stale. SDK (`packages/sdk`) and API both consume this package.

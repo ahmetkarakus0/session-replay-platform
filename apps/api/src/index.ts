@@ -6,10 +6,13 @@ import type { IngestResponse } from "@errorreplay/shared";
 import { loadConfig } from "./config.js";
 import { createPool, type Pool } from "./db.js";
 import { ingestRoutes } from "./ingest/route.js";
+import { sessionsRoutes } from "./sessions/route.js";
 
 export interface BuildAppOpts {
   pool: Pool;
   logger?: boolean;
+  /** When true, register temporary unauthenticated read routes. */
+  devReadApi?: boolean;
 }
 
 export async function buildApp(opts: BuildAppOpts): Promise<FastifyInstance> {
@@ -47,13 +50,17 @@ export async function buildApp(opts: BuildAppOpts): Promise<FastifyInstance> {
 
   await app.register(ingestRoutes, { pool: opts.pool });
 
+  if (opts.devReadApi) {
+    await app.register(sessionsRoutes, { pool: opts.pool });
+  }
+
   return app;
 }
 
 async function main(): Promise<void> {
   const config = loadConfig();
   const pool = createPool(config.databaseUrl);
-  const app = await buildApp({ pool });
+  const app = await buildApp({ pool, devReadApi: config.devReadApi });
 
   try {
     const address = await app.listen({ port: config.port, host: "0.0.0.0" });
