@@ -5,11 +5,42 @@ export interface Me {
   email: string;
 }
 
+export interface RegisterRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export type AuthErrorCode =
+  | "invalid_credentials"
+  | "email_taken"
+  | "too_many_attempts"
+  | "unauthorized"
+  | "invalid_input";
+
 export interface ProjectDTO {
   id: string;
   name: string;
   publicKey: string;
   allowedOrigins: string[];
+}
+
+export interface CreateProjectRequest {
+  name: string;
+  allowedOrigins?: string[];
+}
+
+export interface UpdateProjectRequest {
+  name?: string;
+  allowedOrigins?: string[];
+}
+
+export interface ProjectListResponse {
+  projects: ProjectDTO[];
 }
 
 export interface ErrorGroupListItem {

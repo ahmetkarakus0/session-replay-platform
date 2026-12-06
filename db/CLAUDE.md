@@ -6,11 +6,14 @@ PostgreSQL schema and migrations.
 `users`, `auth_sessions`, `projects`, `sessions`, `session_chunks` (gzip bytea), `errors`, `error_groups` (indexes: `error_groups(project_id, last_seen DESC)`, `errors(group_id, occurred_at DESC)`, `errors(session_id)`).
 
 ## Feature log
+- 2026-12-06 — Seed login: `db/seed/seed.ts` writes a real argon2id hash for `dev@errorreplay.local` (`SEED_DEV_PASSWORD` or local default `devpassword`; refused in production without env). Updates `password_hash` on conflict.
+  - Why: existing Dev Project errors remain visible after cookie auth lands.
+  - Watch out: production ingest still rejects `pk_dev_` keys; API now serves `/sdk.js`.
 - 2026-12-06 — Migration `0002_errors_dedupe.sql`: `errors.batch_seq` / `batch_idx` + partial unique index `(session_id, batch_seq, batch_idx) WHERE session_id IS NOT NULL` for ingest retry idempotency. Has `-- Up` / `-- Down` markers (unlike 0001).
   - Why: SDK retries reuse the same seq; without dedupe, error_groups.count / sessions.error_count would inflate.
 - 2026-12-06 — Dev seed (`yarn seed` → `db/seed/seed.ts`): idempotent user `dev@errorreplay.local` + project `Dev Project` with fixed `public_key` `pk_dev_local_0000000000000000` and localhost origins (3000/5173/8080).
-  - Why: unblock ingest/SDK/replay before auth UI; `projects.owner_id` FK requires a user. Password is `!seed-no-login` (not a valid argon2 hash → no login until step 7).
-  - Watch out: re-running updates `allowed_origins` via `ON CONFLICT (public_key)`. Demo page Origin is `http://localhost:8080`; Vite demo `5173`; dashboard `3000`. API listens on **4000** (seed snippet `http://localhost:4000/sdk.js`). **`/sdk.js` is not served by the API yet** — use `packages/sdk` `yarn demo` (:8080) with `data-endpoint` pointing at ingest. Production API should reject `pk_dev_` keys later.
+  - Why: unblock ingest/SDK/replay; `projects.owner_id` FK requires a user.
+  - Watch out: re-running updates `allowed_origins` via `ON CONFLICT (public_key)`. Demo Origin `http://localhost:8080`; dashboard `3000`; API **4000**.
 - 2026-12-06 — Migration runner: `node-pg-migrate` (+ `pg`) in `db/package.json` (yarn). Run from `db/`: `yarn migrate:up`, `migrate:down`, `migrate:create <name>`.
   - Config: reads `DATABASE_URL` from `db/.env` (gitignored; copy `db/.env.example`; script passes `--envPath .env`) or from the shell env. Local value: `postgres://replay:replay@localhost:5432/session_replay`. Applied migrations are tracked in the `pgmigrations` table.
   - Watch out: `.env` loading only works because `dotenv` is installed; node-pg-migrate treats it as optional and silently skips `.env` without it. Bare `yarn migrate` just prints usage (use `migrate:up` etc.).

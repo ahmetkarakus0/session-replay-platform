@@ -9,7 +9,7 @@ import {
 } from "@/lib/format";
 
 type Props = {
-  params: Promise<{ groupId: string }>;
+  params: Promise<{ id: string; groupId: string }>;
 };
 
 function DetailSkeleton() {
@@ -25,13 +25,13 @@ function DetailSkeleton() {
 async function ErrorDetail({
   params,
 }: {
-  params: Promise<{ groupId: string }>;
+  params: Promise<{ id: string; groupId: string }>;
 }) {
-  const { groupId } = await params;
+  const { id: projectId, groupId } = await params;
 
   let group;
   try {
-    group = await fetchErrorGroup(groupId);
+    group = await fetchErrorGroup(projectId, groupId);
   } catch (err) {
     if (err instanceof ApiUnavailableError) {
       return (
@@ -192,15 +192,32 @@ async function ErrorDetail({
 export default function ErrorGroupPage({ params }: Props) {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8">
-      <Link
-        href="/"
-        className="text-sm text-[var(--muted)] hover:text-[var(--foreground)]"
+      <Suspense
+        fallback={
+          <span className="text-sm text-[var(--muted)]">← Hatalar</span>
+        }
       >
-        ← Hatalar
-      </Link>
+        <BackLink params={params} />
+      </Suspense>
       <Suspense fallback={<DetailSkeleton />}>
         <ErrorDetail params={params} />
       </Suspense>
     </div>
+  );
+}
+
+async function BackLink({
+  params,
+}: {
+  params: Promise<{ id: string; groupId: string }>;
+}) {
+  const { id } = await params;
+  return (
+    <Link
+      href={`/projects/${id}/errors`}
+      className="text-sm text-[var(--muted)] hover:text-[var(--foreground)]"
+    >
+      ← Hatalar
+    </Link>
   );
 }

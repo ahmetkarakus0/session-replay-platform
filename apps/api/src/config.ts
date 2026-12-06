@@ -1,21 +1,12 @@
-const DEFAULT_DEV_PROJECT_KEY = "pk_dev_local_0000000000000000";
+import { resolve } from "node:path";
 
 export interface Config {
   databaseUrl: string;
   port: number;
-  /** Temporary unauthenticated read endpoints. Remove when cookie auth lands. */
-  devReadApi: boolean;
-  /** Temporary project scope via public_key. Replace with owner session in auth step. */
-  devProjectKey: string;
-}
-
-function parseDevReadApi(env: NodeJS.ProcessEnv): boolean {
-  const raw = env.DEV_READ_API;
-  if (raw !== undefined) {
-    const v = raw.trim().toLowerCase();
-    return v === "1" || v === "true" || v === "yes";
-  }
-  return env.NODE_ENV !== "production";
+  webOrigin: string | undefined;
+  cookieSecure: boolean;
+  sdkDistPath: string;
+  rejectDevKeys: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -30,15 +21,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`PORT must be an integer 1–65535, got: ${portRaw}`);
   }
 
-  const devProjectKey = (env.DEV_PROJECT_KEY ?? DEFAULT_DEV_PROJECT_KEY).trim();
-  if (!devProjectKey) {
-    throw new Error("DEV_PROJECT_KEY must be a non-empty public_key");
-  }
+  const webOriginRaw = env.WEB_ORIGIN?.trim();
+  const webOrigin =
+    webOriginRaw && webOriginRaw.length > 0 ? webOriginRaw : undefined;
+
+  const isProd = env.NODE_ENV === "production";
+  const cookieSecure = isProd;
+  const rejectDevKeys = isProd;
+
+  const sdkDistPath = resolve(
+    env.SDK_DIST_PATH?.trim() ||
+      resolve(process.cwd(), "../../packages/sdk/dist/sdk.js"),
+  );
 
   return {
     databaseUrl,
     port,
-    devReadApi: parseDevReadApi(env),
-    devProjectKey,
+    webOrigin,
+    cookieSecure,
+    sdkDistPath,
+    rejectDevKeys,
   };
 }

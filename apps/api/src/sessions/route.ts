@@ -3,6 +3,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import type { ReplayEvent, SessionEventsResponse } from "@errorreplay/shared";
 import { z } from "zod";
 import type { Pool } from "../db.js";
+import { requireUser } from "../auth/require-user.js";
 
 export interface SessionsRouteOpts {
   pool: Pool;
@@ -15,10 +16,13 @@ export const sessionsRoutes: FastifyPluginAsync<SessionsRouteOpts> = async (
   opts,
 ) => {
   const { pool } = opts;
+  const auth = requireUser(pool);
 
   app.get(
     "/sessions/:id/events",
+    { preHandler: auth },
     async (request: FastifyRequest, reply: FastifyReply) => {
+      const user = request.user!;
       const idParam = (request.params as { id?: string }).id;
       const parsed = sessionIdSchema.safeParse(idParam);
       if (!parsed.success) {
@@ -26,11 +30,14 @@ export const sessionsRoutes: FastifyPluginAsync<SessionsRouteOpts> = async (
       }
       const sessionId = parsed.data;
 
-      const exists = await pool.query<{ "?column?": number }>(
-        "SELECT 1 FROM sessions WHERE id = $1",
-        [sessionId],
+      const owned = await pool.query<{ "?column?": number }>(
+        `SELECT 1
+         FROM sessions s
+         JOIN projects p ON p.id = s.project_id
+         WHERE s.id = $1 AND p.owner_id = $2`,
+        [sessionId, user.id],
       );
-      if (exists.rowCount === 0) {
+      if (owned.rowCount === 0) {
         return reply.code(404).send({ error: "not_found" });
       }
 

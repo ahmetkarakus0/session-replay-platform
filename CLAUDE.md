@@ -30,7 +30,7 @@ After finishing any feature, before reporting it as done, run the `update-memory
 | `packages/sdk` | Browser SDK. rrweb recording, error capture (onerror, unhandledrejection, console), batch sending. Built with tsup as a single IIFE file (`sdk.js`), used via `<script>` | SDK, recording, error capture, privacy/masking, build output |
 | `packages/shared` | Shared TypeScript types between SDK, API, and web (event payload, API contracts) | Payload/type changes, API contract |
 | `apps/api` | Node.js (Fastify) service: `POST /ingest`, auth endpoints, project CRUD, dashboard data endpoints | Backend, ingest, auth, rate limit, DB queries |
-| `apps/web` | Next.js dashboard: login/register, project management, error list/detail, replay player | Frontend, pages, replay UI, auth middleware |
+| `apps/web` | Next.js dashboard: login/register, project management, error list/detail, replay player | Frontend, pages, replay UI, auth `proxy.ts` |
 | `db` | PostgreSQL schema and migrations | Table/schema/migration changes |
 
 ## Project-wide short rules

@@ -3,15 +3,16 @@
 Node.js (Fastify) service.
 
 ## Responsibilities
-- `POST /ingest`: `public_key` + origin validation, rate limit, payload size limit; chunk and error writes
-- Auth: register / login / logout / me (argon2, server-side session via httpOnly cookie)
-- Project CRUD (`allowed_origins`, `public_key`)
-- Dashboard data endpoints: `GET /errors`, `GET /errors/:group`, `GET /sessions/:id/events`
+- `POST /ingest`: `public_key` + origin validation, rate limit, payload size limit; chunk and error writes. Production rejects `pk_dev_` keys.
+- Auth: `/auth/register|login|logout|me` (argon2id via `@node-rs/argon2`, httpOnly `er_session` cookie; DB stores sha256 of token)
+- Project CRUD (`/projects`, ownership via `owner_id`)
+- Dashboard: `GET /projects/:projectId/errors[/:groupId]`, `GET /sessions/:id/events` (cookie `requireUser` + ownership)
+- `GET /sdk.js` serves built SDK from `SDK_DIST_PATH`
 - Error fingerprint: `sha256(kind + normalizeMessage + firstFrame(stack))` (server-side only)
 
 ## Setup
 - Stack: Fastify 5, TypeScript, ESM (`"type": "module"`), yarn (`yarn.lock`), entry `src/index.ts`.
-- Env: copy `.env.example` → `.env` (`DATABASE_URL`, `PORT` default **4000**, optional `DEV_READ_API`, `DEV_PROJECT_KEY`).
+- Env: copy `.env.example` → `.env` (`DATABASE_URL`, `PORT` default **4000**, optional `WEB_ORIGIN`, `SDK_DIST_PATH`).
 - Scripts: `type-check` (`tsc --noEmit`), `dev` (`tsx watch --env-file=.env src/index.ts`), `test` (`tsx --test src/**/*.test.ts`).
 - tsconfig: `module: nodenext`, `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `types: ["node"]`, `rootDir: src`, `outDir: dist`.
 
@@ -19,22 +20,23 @@ Node.js (Fastify) service.
 - Source lives in `src/`. With `nodenext`, relative imports use the `.js` extension (resolves to `.ts` source).
 - Use `import type` for type-only imports (`verbatimModuleSyntax`).
 - Shared types come from `packages/shared`, not redefined here.
-- App factory: `buildApp({ pool, devReadApi?, devProjectKey? })` in `index.ts` (tests use Fastify `inject`); `main()` only when run as entry.
+- App factory: `buildApp({ pool, webOrigin?, cookieSecure?, sdkDistPath?, rejectDevKeys? })` in `index.ts` (tests use Fastify `inject`); `main()` only when run as entry.
+- Zod schemas live here typed against shared (`z.ZodType<…>` / casts under `exactOptionalPropertyTypes`); no zod in shared.
 
 ## Decisions / Pitfalls
 - Native TS execution (`node src/index.ts`) does not load shared runtime constants via symlink; use `tsx`.
-- `@errorreplay/shared` is a source-only yarn `link:` dependency (`../../packages/shared`) so edits stay live (yarn `file:` would copy). Zod schemas for ingest live here and are typed as `z.ZodType<IngestRequest>` — never put zod in shared. Under `exactOptionalPropertyTypes`, zod `.optional()` needs a cast (not plain `satisfies`).
+- `@errorreplay/shared` is a source-only yarn `link:` dependency (`../../packages/shared`) so edits stay live (yarn `file:` would copy).
 - Ingest body is `Content-Type: text/plain` (JSON string); custom parser + `bodyLimit = LIMITS.MAX_BODY_BYTES` → `413 payload_too_large`.
-- **TEMP:** Dev read API (`GET /sessions/:id/events`, `GET /errors`, `GET /errors/:groupId`) is auth-free and only registered when `devReadApi` is true (`DEV_READ_API` or default on when `NODE_ENV !== "production"`). Project scope uses `DEV_PROJECT_KEY` → `projects.public_key` (default seed key). Replace with cookie auth + `owner_id` in the auth step; do not ship this gate to production.
+- Cookie: `er_session`, httpOnly, SameSite=Lax, Path=/, Max-Age 7d (fixed, not sliding), Secure only in production. Token = 32 random bytes base64url; DB = sha256 hex.
+- CSRF: mutations require `application/json`; if `Origin` is present it must equal `WEB_ORIGIN` (server-side fetch without Origin still passes).
+- Login throttle is in-process (`ip+email`, 5 fails / 15 min → 429); not shared across instances.
+- Foreign/missing project or session → **404** (no existence leak). Invalid uuid → 400.
 - `pg` returns `bigint`/`bigserial` as strings — convert `errors.id` / `offset_ms` / counts with `Number(...)` before sending DTOs.
 
 ## Feature log
-- 2026-12-06 — `GET /errors` + `GET /errors/:groupId` (dev-only): project via `DEV_PROJECT_KEY`; list by `last_seen`; detail includes last 50 occurrences + up to 20 related sessions. No `meta` / no `session_chunks.data`.
-  - Why: dashboard before auth; scoped by seed public_key until cookie ownership exists.
-  - Watch out: invalid uuid → 400; wrong/missing group → 404; convert bigint fields to number.
-- 2026-12-06 — `GET /sessions/:id/events` (dev-only): uuid validate → session exists → `session_chunks` by `seq`, gunzip+parse each, concat → `{ events }`. Gated by `config.devReadApi`.
-  - Why: early replay verification before dashboard auth; browser reaches API via Next proxy (no CORS).
-  - Watch out: remove/replace this unauthenticated route when cookie auth lands; never SELECT `data` in list queries (this is single-session read).
+- 2026-12-06 — Cookie auth + project ownership: `/auth/*`, `requireUser`, `/projects` CRUD, project-scoped errors, owned session events, `GET /sdk.js`; removed `devReadApi`/`DEV_PROJECT_KEY` gate; production rejects `pk_dev_` ingest keys.
+  - Why: replace temporary unauthenticated dashboard reads with real sessions; keep ingest (`public_key`+origin) separate from cookie auth.
+  - Watch out: empty `allowed_origins` still rejects all ingest; login uses dummy argon2 verify when user missing (timing); throttle resets on process restart.
 - 2026-12-06 — Ingest writes `errors[]`: fingerprint → `error_groups` upsert → `errors` insert with `(session_id, batch_seq, batch_idx)` dedupe → bump group/session counts only on new rows. `offset_ms = max(0, ts - started_at)`; empty message → `(no message)`; ts outside ±24h clamped to now; meta JSON ≤ 4 KB.
   - Why: SDK may retry the same seq; counters must not double. Fingerprint is server-only (`normalizeMessage` collapses digits/UUIDs; `firstFrame` strips line/col + query/hash).
   - Watch out: partial unique index requires `ON CONFLICT (…) WHERE session_id IS NOT NULL`. `upsertSession` now returns `started_at` (epoch ms) for offsets.

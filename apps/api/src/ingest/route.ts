@@ -13,6 +13,8 @@ import {
 
 export interface IngestRouteOpts {
   pool: Pool;
+  /** Reject public keys with `pk_dev_` prefix (production). */
+  rejectDevKeys?: boolean;
 }
 
 function fail(
@@ -38,7 +40,7 @@ function originAllowed(allowed: string[], origin: string | undefined): origin is
 }
 
 export const ingestRoutes: FastifyPluginAsync<IngestRouteOpts> = async (app, opts) => {
-  const { pool } = opts;
+  const { pool, rejectDevKeys = false } = opts;
 
   app.options("/ingest", async (request, reply) => {
     const origin = request.headers.origin;
@@ -51,7 +53,7 @@ export const ingestRoutes: FastifyPluginAsync<IngestRouteOpts> = async (app, opt
   });
 
   app.post("/ingest", async (request, reply) => {
-    return handleIngest(request, reply, pool);
+    return handleIngest(request, reply, pool, rejectDevKeys);
   });
 };
 
@@ -59,6 +61,7 @@ async function handleIngest(
   request: FastifyRequest,
   reply: FastifyReply,
   pool: Pool,
+  rejectDevKeys: boolean,
 ): Promise<FastifyReply> {
   const rawBody = request.body;
 
@@ -90,6 +93,10 @@ async function handleIngest(
     return fail(reply, 400, "bad_request");
   }
   const body = validated.data;
+
+  if (rejectDevKeys && body.publicKey.startsWith("pk_dev_")) {
+    return fail(reply, 401, "unknown_key");
+  }
 
   const project = await findProjectByKey(pool, body.publicKey);
   if (!project) {

@@ -9,13 +9,13 @@ import type {
 } from "@errorreplay/shared";
 import { z } from "zod";
 import type { Pool } from "../db.js";
+import { requireUser } from "../auth/require-user.js";
 
 export interface ErrorsRouteOpts {
   pool: Pool;
-  projectKey: string;
 }
 
-const groupIdSchema = z.uuid();
+const uuidSchema = z.uuid();
 const limitSchema = z.coerce.number().int().min(1).max(100).default(50);
 
 const ERROR_KINDS = new Set<ErrorKind>(["js", "promise", "console", "manual"]);
@@ -34,84 +34,111 @@ function toNumber(value: unknown): number {
   return Number(value);
 }
 
-function createProjectResolver(pool: Pool, projectKey: string) {
-  let cachedId: string | null | undefined;
-
-  return async function resolveProjectId(): Promise<string | null> {
-    if (cachedId !== undefined) return cachedId;
-    const { rows } = await pool.query<{ id: string }>(
-      "SELECT id FROM projects WHERE public_key = $1",
-      [projectKey],
-    );
-    cachedId = rows[0]?.id ?? null;
-    return cachedId;
-  };
+async function ownedProjectId(
+  pool: Pool,
+  projectId: string,
+  ownerId: string,
+): Promise<string | null> {
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id FROM projects WHERE id = $1 AND owner_id = $2`,
+    [projectId, ownerId],
+  );
+  return rows[0]?.id ?? null;
 }
 
 export const errorsRoutes: FastifyPluginAsync<ErrorsRouteOpts> = async (
   app,
   opts,
 ) => {
-  const { pool, projectKey } = opts;
-  const resolveProjectId = createProjectResolver(pool, projectKey);
-
-  app.get("/errors", async (request: FastifyRequest, reply: FastifyReply) => {
-    const projectId = await resolveProjectId();
-    if (!projectId) {
-      return reply.code(500).send({ error: "dev_project_missing" });
-    }
-
-    const parsedLimit = limitSchema.safeParse(
-      (request.query as { limit?: unknown }).limit ?? 50,
-    );
-    if (!parsedLimit.success) {
-      return reply.code(400).send({ error: "invalid_limit" });
-    }
-    const limit = parsedLimit.data;
-
-    const { rows } = await pool.query<{
-      id: string;
-      message: string;
-      kind: string;
-      count: number;
-      first_seen: Date;
-      last_seen: Date;
-    }>(
-      `SELECT id, message, type AS kind, count, first_seen, last_seen
-       FROM error_groups
-       WHERE project_id = $1
-       ORDER BY last_seen DESC
-       LIMIT $2`,
-      [projectId, limit],
-    );
-
-    const groups: ErrorGroupListItem[] = rows.map((row) => ({
-      id: row.id,
-      message: row.message,
-      kind: asErrorKind(row.kind),
-      count: toNumber(row.count),
-      firstSeen: toIso(row.first_seen),
-      lastSeen: toIso(row.last_seen),
-    }));
-
-    const body: ErrorGroupListResponse = { groups };
-    return reply.code(200).send(body);
-  });
+  const { pool } = opts;
+  const auth = requireUser(pool);
 
   app.get(
-    "/errors/:groupId",
+    "/projects/:projectId/errors",
+    { preHandler: auth },
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const projectId = await resolveProjectId();
-      if (!projectId) {
-        return reply.code(500).send({ error: "dev_project_missing" });
+      const user = request.user!;
+      const projectIdParam = (request.params as { projectId?: string }).projectId;
+      const parsedProject = uuidSchema.safeParse(projectIdParam);
+      if (!parsedProject.success) {
+        return reply.code(400).send({ error: "invalid_project_id" });
       }
 
-      const groupIdParam = (request.params as { groupId?: string }).groupId;
-      const parsedId = groupIdSchema.safeParse(groupIdParam);
-      if (!parsedId.success) {
+      const projectId = await ownedProjectId(
+        pool,
+        parsedProject.data,
+        user.id,
+      );
+      if (!projectId) {
+        return reply.code(404).send({ error: "not_found" });
+      }
+
+      const parsedLimit = limitSchema.safeParse(
+        (request.query as { limit?: unknown }).limit ?? 50,
+      );
+      if (!parsedLimit.success) {
+        return reply.code(400).send({ error: "invalid_limit" });
+      }
+      const limit = parsedLimit.data;
+
+      const { rows } = await pool.query<{
+        id: string;
+        message: string;
+        kind: string;
+        count: number;
+        first_seen: Date;
+        last_seen: Date;
+      }>(
+        `SELECT id, message, type AS kind, count, first_seen, last_seen
+         FROM error_groups
+         WHERE project_id = $1
+         ORDER BY last_seen DESC
+         LIMIT $2`,
+        [projectId, limit],
+      );
+
+      const groups: ErrorGroupListItem[] = rows.map((row) => ({
+        id: row.id,
+        message: row.message,
+        kind: asErrorKind(row.kind),
+        count: toNumber(row.count),
+        firstSeen: toIso(row.first_seen),
+        lastSeen: toIso(row.last_seen),
+      }));
+
+      const body: ErrorGroupListResponse = { groups };
+      return reply.code(200).send(body);
+    },
+  );
+
+  app.get(
+    "/projects/:projectId/errors/:groupId",
+    { preHandler: auth },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const user = request.user!;
+      const params = request.params as {
+        projectId?: string;
+        groupId?: string;
+      };
+      const parsedProject = uuidSchema.safeParse(params.projectId);
+      if (!parsedProject.success) {
+        return reply.code(400).send({ error: "invalid_project_id" });
+      }
+      const parsedGroup = uuidSchema.safeParse(params.groupId);
+      if (!parsedGroup.success) {
         return reply.code(400).send({ error: "invalid_group_id" });
       }
-      const groupId = parsedId.data;
+
+      const projectId = await ownedProjectId(
+        pool,
+        parsedProject.data,
+        user.id,
+      );
+      if (!projectId) {
+        return reply.code(404).send({ error: "not_found" });
+      }
+
+      const groupId = parsedGroup.data;
 
       const groupRes = await pool.query<{
         id: string;

@@ -1,21 +1,25 @@
 import { pathToFileURL } from "node:url";
+import cookie from "@fastify/cookie";
 import Fastify from "fastify";
 import type { FastifyInstance } from "fastify";
 import { LIMITS } from "@errorreplay/shared";
 import type { IngestResponse } from "@errorreplay/shared";
+import { authRoutes } from "./auth/route.js";
 import { loadConfig } from "./config.js";
 import { createPool, type Pool } from "./db.js";
 import { errorsRoutes } from "./errors/route.js";
 import { ingestRoutes } from "./ingest/route.js";
+import { projectsRoutes } from "./projects/route.js";
+import { sdkRoutes } from "./sdk/route.js";
 import { sessionsRoutes } from "./sessions/route.js";
 
 export interface BuildAppOpts {
   pool: Pool;
   logger?: boolean;
-  /** When true, register temporary unauthenticated read routes. */
-  devReadApi?: boolean;
-  /** Temporary project scope for dashboard reads. */
-  devProjectKey?: string;
+  webOrigin?: string | undefined;
+  cookieSecure?: boolean;
+  sdkDistPath?: string;
+  rejectDevKeys?: boolean;
 }
 
 export async function buildApp(opts: BuildAppOpts): Promise<FastifyInstance> {
@@ -23,6 +27,8 @@ export async function buildApp(opts: BuildAppOpts): Promise<FastifyInstance> {
     logger: opts.logger ?? true,
     bodyLimit: LIMITS.MAX_BODY_BYTES,
   });
+
+  await app.register(cookie);
 
   app.addContentTypeParser(
     "text/plain",
@@ -51,14 +57,23 @@ export async function buildApp(opts: BuildAppOpts): Promise<FastifyInstance> {
 
   app.get("/", async () => ({ message: "ok" }));
 
-  await app.register(ingestRoutes, { pool: opts.pool });
+  const cookieSecure = opts.cookieSecure ?? false;
+  const webOrigin = opts.webOrigin;
 
-  if (opts.devReadApi) {
-    await app.register(sessionsRoutes, { pool: opts.pool });
-    await app.register(errorsRoutes, {
-      pool: opts.pool,
-      projectKey: opts.devProjectKey ?? "pk_dev_local_0000000000000000",
-    });
+  await app.register(authRoutes, {
+    pool: opts.pool,
+    webOrigin,
+    cookieSecure,
+  });
+  await app.register(projectsRoutes, { pool: opts.pool, webOrigin });
+  await app.register(errorsRoutes, { pool: opts.pool });
+  await app.register(sessionsRoutes, { pool: opts.pool });
+  await app.register(ingestRoutes, {
+    pool: opts.pool,
+    rejectDevKeys: opts.rejectDevKeys ?? false,
+  });
+  if (opts.sdkDistPath) {
+    await app.register(sdkRoutes, { sdkDistPath: opts.sdkDistPath });
   }
 
   return app;
@@ -69,8 +84,10 @@ async function main(): Promise<void> {
   const pool = createPool(config.databaseUrl);
   const app = await buildApp({
     pool,
-    devReadApi: config.devReadApi,
-    devProjectKey: config.devProjectKey,
+    webOrigin: config.webOrigin,
+    cookieSecure: config.cookieSecure,
+    sdkDistPath: config.sdkDistPath,
+    rejectDevKeys: config.rejectDevKeys,
   });
 
   try {

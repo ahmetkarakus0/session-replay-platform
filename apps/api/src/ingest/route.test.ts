@@ -111,8 +111,13 @@ async function post(
   pool: Pool,
   body: unknown,
   headers: Record<string, string> = {},
+  opts: { rejectDevKeys?: boolean } = {},
 ) {
-  const app = await buildApp({ pool, logger: false });
+  const app = await buildApp({
+    pool,
+    logger: false,
+    rejectDevKeys: opts.rejectDevKeys ?? false,
+  });
   try {
     const payload =
       typeof body === "string" ? body : JSON.stringify(body);
@@ -148,6 +153,17 @@ describe("POST /ingest", () => {
       return defaultHandler(sql);
     });
     const res = await post(pool, validPayload(), { origin: ALLOWED_ORIGIN });
+    assert.equal(res.statusCode, 401);
+    assert.deepEqual(res.json(), { ok: false, code: "unknown_key" });
+  });
+
+  it("rejects pk_dev_ keys when rejectDevKeys is on", async () => {
+    const res = await post(
+      makePool(defaultHandler),
+      validPayload(),
+      { origin: ALLOWED_ORIGIN },
+      { rejectDevKeys: true },
+    );
     assert.equal(res.statusCode, 401);
     assert.deepEqual(res.json(), { ok: false, code: "unknown_key" });
   });

@@ -35,6 +35,8 @@ src/
 - Do not add a build step or publish this package (out of MVP).
 
 ## Feature log
+- 2026-12-06 — Auth/project contracts: `RegisterRequest`/`LoginRequest`, `AuthErrorCode`, `CreateProjectRequest`/`UpdateProjectRequest`, `ProjectListResponse` (additive; zod stays in API).
+  - Watch out: dashboard ownership is `owner_id` on the API; ingest still uses `publicKey` in body, not cookies.
 - 2026-12-06 — Dashboard DTOs: `ErrorGroupListResponse`; `ErrorGroupDetail.sessions: SessionListItem[]`. Occurrence `id`/`offsetMs` are numbers (API must coerce pg bigint strings).
   - Watch out: jump-to-replay uses occurrence `occurredAt` epoch ms, not `offsetMs` (different time bases).
 - 2026-12-06 — `SessionEventsResponse` consumed by API `GET /sessions/:id/events`: chunks ordered by `seq`, gunzipped server-side, returned as flat `{ events: ReplayEvent[] }` JSON (not gzipped to the client).

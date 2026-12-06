@@ -34,9 +34,11 @@ demo/            # static page on :8080 (`yarn demo`)
 - tsup IIFE would emit `*.global.js`; `outExtension` forces `dist/sdk.js`. `noExternal` must include `@rrweb/record` and `@errorreplay/shared` or the bundle omits them.
 - `seq` is assigned at send time and only advanced on success; retries reuse the same `seq` + body. Seq 0 must succeed before later chunks are useful (API 400 if session unknown).
 - `sendBeacon` ~64 KB cap → split at 60 KB when flushing on hide; fall back to `fetch({ keepalive: true })` if beacon refuses / payload still too large.
-- API does not serve `/sdk.js` yet — demo uses `data-endpoint="http://localhost:4000/ingest"` and serves the bundle from `packages/sdk/demo` on port 8080 (allowed origin in seed).
+- API serves `/sdk.js` from the built dist; demo on :8080 still serves its local `/sdk.js` and can override key with `?key=pk_…` (default seed `pk_dev_`).
 
 ## Feature log
+- 2026-12-06 — Demo accepts `?key=` to pick a project public key (default remains seed `pk_dev_local_…`); API can also serve production snippets via `/sdk.js`.
+  - Watch out: origin must be in the project's `allowed_origins` or ingest returns 403.
 - 2026-12-06 — Error capture: `error` / `unhandledrejection` / wrapped `console.error` + `captureException` → `pushError` and rrweb `er:error` (plus `er:console` for console). 1s dedupe, 30/min cap, re-entrancy guard, 1s debounced flush after errors.
   - Why: ship errors even if the page dies soon after; avoid capture loops from SDK `console.debug` / transport failures.
   - Watch out: resource/image `error` events (target ≠ window) are ignored. `console.warn` is not captured. Marker skipped if recorder never started; error still goes in `errors[]`.

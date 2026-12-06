@@ -21,7 +21,13 @@ export type {
 
 export type {
   Me,
+  RegisterRequest,
+  LoginRequest,
+  AuthErrorCode,
   ProjectDTO,
+  CreateProjectRequest,
+  UpdateProjectRequest,
+  ProjectListResponse,
   ErrorGroupListItem,
   ErrorGroupListResponse,
   ErrorOccurrenceDTO,

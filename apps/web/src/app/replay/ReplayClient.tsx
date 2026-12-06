@@ -97,6 +97,10 @@ export function ReplayClient() {
 
         if (ac.signal.aborted) return;
 
+        if (res.status === 401) {
+          router.push("/login");
+          return;
+        }
         if (res.status === 404) {
           setFetched({
             id: sessionId,
@@ -170,7 +174,7 @@ export function ReplayClient() {
     })();
 
     return () => ac.abort();
-  }, [sessionId]);
+  }, [sessionId, router]);
 
   const markers = useMemo(
     () =>

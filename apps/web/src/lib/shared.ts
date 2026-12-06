@@ -18,12 +18,18 @@ export type {
 } from "../../../../packages/shared/src/events";
 
 export type {
+  AuthErrorCode,
+  CreateProjectRequest,
   ErrorGroupDetail,
   ErrorGroupListItem,
   ErrorGroupListResponse,
   ErrorOccurrenceDTO,
+  LoginRequest,
   Me,
   ProjectDTO,
+  ProjectListResponse,
+  RegisterRequest,
   SessionEventsResponse,
   SessionListItem,
+  UpdateProjectRequest,
 } from "../../../../packages/shared/src/api";
