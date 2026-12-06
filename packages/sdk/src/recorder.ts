@@ -1,9 +1,14 @@
 import { record } from "@rrweb/record";
 import type { ReplayEvent } from "@errorreplay/shared";
+import { RECORD_PRIVACY_OPTIONS } from "./privacy.js";
+
+export type RecordFn = typeof record;
 
 export interface RecorderOptions {
   onEvent: (event: ReplayEvent) => void;
   onError?: (err: unknown) => void;
+  /** Injectable rrweb `record` for tests. */
+  recordFn?: RecordFn;
 }
 
 export interface RecorderHandle {
@@ -19,9 +24,10 @@ export interface RecorderHandle {
 export function startRecorder(opts: RecorderOptions): RecorderHandle {
   let stopFn: (() => void) | undefined;
   let active = false;
+  const recordFn = opts.recordFn ?? record;
 
   try {
-    const stop = record({
+    const stop = recordFn({
       emit(event) {
         try {
           opts.onEvent(event as ReplayEvent);
@@ -29,8 +35,10 @@ export function startRecorder(opts: RecorderOptions): RecorderHandle {
           opts.onError?.(err);
         }
       },
-      maskAllInputs: true,
-      blockSelector: "[data-no-record]",
+      maskAllInputs: RECORD_PRIVACY_OPTIONS.maskAllInputs,
+      maskInputOptions: { ...RECORD_PRIVACY_OPTIONS.maskInputOptions },
+      blockSelector: RECORD_PRIVACY_OPTIONS.blockSelector,
+      maskTextSelector: RECORD_PRIVACY_OPTIONS.maskTextSelector,
       slimDOMOptions: "all",
       sampling: {
         mousemove: 100,
@@ -56,7 +64,7 @@ export function startRecorder(opts: RecorderOptions): RecorderHandle {
     addCustomEvent(tag, payload) {
       if (!active) return;
       try {
-        record.addCustomEvent(tag, payload);
+        recordFn.addCustomEvent(tag, payload);
       } catch (err) {
         opts.onError?.(err);
       }

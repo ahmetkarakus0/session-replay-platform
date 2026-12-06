@@ -64,6 +64,7 @@ export class Transport {
   private pumping = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private unknownKeyWarned = false;
+  private lastRetryAfterMs: number | null = null;
 
   constructor(opts: TransportOptions) {
     this.endpoint = opts.endpoint;
@@ -289,11 +290,20 @@ export class Transport {
         code === "bad_request" ||
         code === "unsupported_version" ||
         code === "origin_not_allowed" ||
-        code === "payload_too_large"
+        code === "payload_too_large" ||
+        code === "quota_exceeded"
       ) {
         return "fatal";
       }
-      // rate_limited / network-ish → retry
+
+      // rate_limited / 5xx / network-ish → retry (honor Retry-After when present)
+      if (res.status === 429 || res.status >= 500 || code === "rate_limited") {
+        const retryAfterMs = parseRetryAfterMs(res.headers.get("Retry-After"));
+        if (retryAfterMs !== null) {
+          this.lastRetryAfterMs = retryAfterMs;
+        }
+        return "retry";
+      }
       return "retry";
     } catch {
       return "retry";
@@ -301,13 +311,32 @@ export class Transport {
   }
 
   private wait(ms: number): Promise<void> {
+    const delay = Math.max(ms, this.lastRetryAfterMs ?? 0);
+    this.lastRetryAfterMs = null;
     return new Promise((resolve) => {
       this.retryTimer = this.schedule(() => {
         this.retryTimer = null;
         resolve();
-      }, ms);
+      }, delay);
     });
   }
+}
+
+/** Parse Retry-After as seconds or HTTP-date → ms; null if missing/invalid. */
+export function parseRetryAfterMs(
+  value: string | null,
+  now = Date.now(),
+): number | null {
+  if (value === null || value.trim() === "") return null;
+  const asInt = Number(value);
+  if (Number.isFinite(asInt) && asInt >= 0) {
+    return Math.ceil(asInt * 1000);
+  }
+  const dateMs = Date.parse(value);
+  if (!Number.isNaN(dateMs)) {
+    return Math.max(0, dateMs - now);
+  }
+  return null;
 }
 
 export interface BuildEnvelopeArgs {

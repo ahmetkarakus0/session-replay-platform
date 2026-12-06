@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { Pool } from "../db.js";
 import { assertJsonMutation } from "../auth/csrf.js";
 import { requireUser } from "../auth/require-user.js";
+import { projectCache } from "../ingest/project-cache.js";
 import { generatePublicKey } from "./key.js";
 import { normalizeOrigins } from "./origins.js";
 
@@ -230,6 +231,8 @@ export const projectsRoutes: FastifyPluginAsync<ProjectsRouteOpts> = async (
       if (!row) {
         return reply.code(404).send({ error: "not_found" });
       }
+      projectCache.invalidateByProjectId(parsedId.data);
+      projectCache.invalidateByPublicKey(row.public_key);
       return reply.code(200).send(rowToDto(row));
     },
   );

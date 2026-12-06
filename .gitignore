@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!.env*.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*.swo
+*~
+
+# Claude local overrides (keep .claude/ in repo; ignore machine-local settings)
+.claude/settings.local.json
+
+# Coverage / caches
+coverage/
+.nyc_output/
+.eslintcache
+.cache/
+.turbo/
+.parcel-cache/
+
+# Temp
+tmp/
+temp/
+uploads/

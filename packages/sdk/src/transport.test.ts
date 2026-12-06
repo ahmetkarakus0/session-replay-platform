@@ -4,6 +4,7 @@ import { LIMITS, PROTOCOL_VERSION, type ReplayEvent } from "@errorreplay/shared"
 import { SessionManager } from "./session.js";
 import {
   buildEnvelope,
+  parseRetryAfterMs,
   splitBatch,
   Transport,
   BEACON_MAX_BYTES,
@@ -214,6 +215,71 @@ describe("Transport", () => {
     assert.equal(session.seq, 2);
   });
 
+  it("treats quota_exceeded as fatal (no retry)", async () => {
+    let calls = 0;
+    const fetchFn = async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ ok: false, code: "quota_exceeded" }), {
+        status: 403,
+      });
+    };
+
+    const transport = new Transport({
+      endpoint: "http://localhost:4000/ingest",
+      publicKey: "pk_test",
+      session: memorySession(),
+      fetchFn: fetchFn as typeof fetch,
+      schedule: (fn) => {
+        fn();
+        return 0 as unknown as ReturnType<typeof setTimeout>;
+      },
+      clearSchedule: () => {},
+    });
+
+    transport.enqueue({ events: [fakeEvent(1)], errors: [] });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    assert.equal(calls, 1);
+    assert.equal(transport.pendingCount, 0);
+  });
+
+  it("respects Retry-After on 429", async () => {
+    const session = memorySession();
+    let calls = 0;
+    const fetchFn = async () => {
+      calls += 1;
+      if (calls === 1) {
+        return new Response(JSON.stringify({ ok: false, code: "rate_limited" }), {
+          status: 429,
+          headers: { "Retry-After": "7" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    };
+
+    const delays: number[] = [];
+    const transport = new Transport({
+      endpoint: "http://localhost:4000/ingest",
+      publicKey: "pk_test",
+      session,
+      fetchFn: fetchFn as typeof fetch,
+      schedule: (fn, ms) => {
+        delays.push(ms);
+        fn();
+        return 0 as unknown as ReturnType<typeof setTimeout>;
+      },
+      clearSchedule: () => {},
+    });
+
+    transport.enqueue({ events: [fakeEvent(1)], errors: [] });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    assert.ok(calls >= 2);
+    assert.ok(delays[0]! >= 7_000);
+  });
+
   it("drops after max retries and rotates if seq 0 never acked", async () => {
     let calls = 0;
     const fetchFn = async () => {
@@ -255,5 +321,18 @@ describe("Transport", () => {
     assert.notEqual(rotating.id, firstId);
     assert.equal(rotating.seq, 0);
     assert.ok(n >= 2);
+  });
+});
+
+describe("parseRetryAfterMs", () => {
+  it("parses delta-seconds", () => {
+    assert.equal(parseRetryAfterMs("3"), 3_000);
+    assert.equal(parseRetryAfterMs("0"), 0);
+  });
+
+  it("returns null for missing/invalid", () => {
+    assert.equal(parseRetryAfterMs(null), null);
+    assert.equal(parseRetryAfterMs(""), null);
+    assert.equal(parseRetryAfterMs("nope"), null);
   });
 });

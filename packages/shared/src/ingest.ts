@@ -33,6 +33,7 @@ export type IngestErrorCode =
   | "origin_not_allowed"
   | "payload_too_large"
   | "rate_limited"
+  | "quota_exceeded"
   | "unsupported_version";
 
 export type IngestResponse =

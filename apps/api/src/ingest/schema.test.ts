@@ -76,4 +76,26 @@ describe("ingestRequestSchema", () => {
     });
     assert.equal(result.success, true);
   });
+
+  it("rejects unsafe / huge timestamps", () => {
+    assert.equal(
+      ingestRequestSchema.safeParse({
+        ...base,
+        events: [{ type: 2, timestamp: 1e20, data: {} }],
+      }).success,
+      false,
+    );
+    assert.equal(
+      ingestRequestSchema.safeParse({
+        ...base,
+        session: { ...base.session, startedAt: 0 },
+      }).success,
+      false,
+    );
+  });
+
+  it("rejects seq above max chunks", () => {
+    const result = ingestRequestSchema.safeParse({ ...base, seq: 5_001 });
+    assert.equal(result.success, false);
+  });
 });

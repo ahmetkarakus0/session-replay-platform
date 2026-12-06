@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { beforeEach, describe, it } from "node:test";
 import { LIMITS, PROTOCOL_VERSION } from "@errorreplay/shared";
 import type { Pool, QueryResult } from "pg";
 import { buildApp } from "../index.js";
+import { projectCache } from "./project-cache.js";
 
 const PROJECT_ID = "11111111-1111-1111-1111-111111111111";
 const SESSION_ID = "550e8400-e29b-41d4-a716-446655440000";
@@ -55,6 +56,24 @@ function defaultHandler(sql: string): Promise<QueryResult> {
   }
   if (sql.includes("BEGIN") || sql.includes("COMMIT") || sql.includes("ROLLBACK")) {
     return Promise.resolve({ rows: [], rowCount: 0, command: "BEGIN", oid: 0, fields: [] });
+  }
+  if (sql.includes("SELECT chunk_count, byte_size")) {
+    return Promise.resolve({
+      rows: [{ chunk_count: 0, byte_size: 0 }],
+      rowCount: 1,
+      command: "SELECT",
+      oid: 0,
+      fields: [],
+    });
+  }
+  if (sql.includes("FROM session_chunks WHERE session_id") && sql.includes("AND seq")) {
+    return Promise.resolve({
+      rows: [],
+      rowCount: 0,
+      command: "SELECT",
+      oid: 0,
+      fields: [],
+    });
   }
   if (sql.includes("INSERT INTO sessions") || sql.includes("RETURNING project_id, started_at")) {
     return Promise.resolve({
@@ -136,6 +155,10 @@ async function post(
 }
 
 describe("POST /ingest", () => {
+  beforeEach(() => {
+    projectCache.clear();
+  });
+
   it("returns 200 for a valid chunk", async () => {
     const res = await post(makePool(defaultHandler), validPayload(), {
       origin: ALLOWED_ORIGIN,
@@ -225,6 +248,123 @@ describe("POST /ingest", () => {
     });
     assert.equal(res.statusCode, 413);
     assert.deepEqual(res.json(), { ok: false, code: "payload_too_large" });
+  });
+
+  it("returns 400 for huge event timestamp", async () => {
+    const res = await post(
+      makePool(defaultHandler),
+      validPayload({
+        events: [{ type: 2, timestamp: 1e20, data: {} }],
+      }),
+      { origin: ALLOWED_ORIGIN },
+    );
+    assert.equal(res.statusCode, 400);
+    assert.deepEqual(res.json(), { ok: false, code: "bad_request" });
+  });
+
+  it("returns 429 when key rate limit is exceeded", async () => {
+    const pool = makePool(defaultHandler);
+    const app = await buildApp({
+      pool,
+      logger: false,
+      ingestRatePerIp: 10_000,
+      ingestRatePerKey: 2,
+    });
+    try {
+      const payload = JSON.stringify(validPayload());
+      const headers = {
+        "content-type": "text/plain",
+        origin: ALLOWED_ORIGIN,
+      };
+      const r1 = await app.inject({
+        method: "POST",
+        url: "/ingest",
+        headers,
+        payload,
+      });
+      const r2 = await app.inject({
+        method: "POST",
+        url: "/ingest",
+        headers,
+        payload,
+      });
+      const r3 = await app.inject({
+        method: "POST",
+        url: "/ingest",
+        headers,
+        payload,
+      });
+      assert.equal(r1.statusCode, 200);
+      assert.equal(r2.statusCode, 200);
+      assert.equal(r3.statusCode, 429);
+      assert.deepEqual(r3.json(), { ok: false, code: "rate_limited" });
+      assert.ok(r3.headers["retry-after"]);
+      assert.equal(r3.headers["access-control-allow-origin"], ALLOWED_ORIGIN);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("returns 403 quota_exceeded when session is over chunk limit", async () => {
+    const pool = makePool(async (sql) => {
+      if (sql.includes("SELECT chunk_count, byte_size")) {
+        return {
+          rows: [{ chunk_count: 3, byte_size: 100 }],
+          rowCount: 1,
+          command: "SELECT",
+          oid: 0,
+          fields: [],
+        };
+      }
+      if (sql.includes("FROM session_chunks WHERE session_id") && sql.includes("AND seq")) {
+        return { rows: [], rowCount: 0, command: "SELECT", oid: 0, fields: [] };
+      }
+      return defaultHandler(sql);
+    });
+    const app = await buildApp({
+      pool,
+      logger: false,
+      maxChunksPerSession: 3,
+      ingestRatePerIp: 10_000,
+      ingestRatePerKey: 10_000,
+    });
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/ingest",
+        headers: {
+          "content-type": "text/plain",
+          origin: ALLOWED_ORIGIN,
+        },
+        payload: JSON.stringify(validPayload()),
+      });
+      assert.equal(res.statusCode, 403);
+      assert.deepEqual(res.json(), { ok: false, code: "quota_exceeded" });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("returns 415 for unsupported content-type as bad_request (not 500)", async () => {
+    const app = await buildApp({
+      pool: makePool(defaultHandler),
+      logger: false,
+    });
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/ingest",
+        headers: {
+          "content-type": "application/xml",
+          origin: ALLOWED_ORIGIN,
+        },
+        payload: "<x/>",
+      });
+      assert.equal(res.statusCode, 415);
+      assert.deepEqual(res.json(), { ok: false, code: "bad_request" });
+    } finally {
+      await app.close();
+    }
   });
 });
 

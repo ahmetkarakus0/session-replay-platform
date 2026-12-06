@@ -6,11 +6,12 @@
   "scripts": {
     "type-check": "tsc --noEmit",
     "dev": "tsx watch --env-file=.env src/index.ts",
-    "test": "tsx --test src/**/*.test.ts"
+    "test": "tsx --test src/**/*.test.ts",
+    "scan:masking": "tsx --env-file=.env scripts/scan-chunks.ts"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "dependencies": {
     "@errorreplay/shared": "link:../../packages/shared",

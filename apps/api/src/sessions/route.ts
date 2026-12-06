@@ -5,8 +5,12 @@ import { z } from "zod";
 import type { Pool } from "../db.js";
 import { requireUser } from "../auth/require-user.js";
 
+/** ~64 MB total decompressed output across all chunks. */
+export const DEFAULT_MAX_GUNZIP_BYTES = 64 * 1024 * 1024;
+
 export interface SessionsRouteOpts {
   pool: Pool;
+  maxGunzipBytes?: number;
 }
 
 const sessionIdSchema = z.uuid();
@@ -16,6 +20,7 @@ export const sessionsRoutes: FastifyPluginAsync<SessionsRouteOpts> = async (
   opts,
 ) => {
   const { pool } = opts;
+  const maxGunzipBytes = opts.maxGunzipBytes ?? DEFAULT_MAX_GUNZIP_BYTES;
   const auth = requireUser(pool);
 
   app.get(
@@ -47,8 +52,21 @@ export const sessionsRoutes: FastifyPluginAsync<SessionsRouteOpts> = async (
       );
 
       const events: ReplayEvent[] = [];
+      let remaining = maxGunzipBytes;
       for (const row of chunks.rows) {
-        const raw = gunzipSync(row.data).toString("utf8");
+        let raw: string;
+        try {
+          raw = gunzipSync(row.data, { maxOutputLength: remaining }).toString(
+            "utf8",
+          );
+        } catch {
+          return reply.code(413).send({ error: "session_too_large" });
+        }
+        remaining -= Buffer.byteLength(raw, "utf8");
+        if (remaining < 0) {
+          return reply.code(413).send({ error: "session_too_large" });
+        }
+
         const parsedChunk: unknown = JSON.parse(raw);
         if (!Array.isArray(parsedChunk)) {
           return reply.code(500).send({ error: "corrupt_chunk" });

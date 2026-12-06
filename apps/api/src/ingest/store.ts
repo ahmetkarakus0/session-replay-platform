@@ -34,6 +34,47 @@ export class SessionNotFoundError extends Error {
   }
 }
 
+export class QuotaExceededError extends Error {
+  constructor() {
+    super("session quota exceeded");
+    this.name = "QuotaExceededError";
+  }
+}
+
+export interface SessionQuotaLimits {
+  maxChunks: number;
+  maxBytes: number;
+}
+
+/**
+ * Reject when adding a new chunk would exceed session quotas.
+ * Call before insertChunk; retries of an existing seq are fine (insert is idempotent).
+ */
+export async function assertSessionQuota(
+  client: PoolClient,
+  sessionId: string,
+  limits: SessionQuotaLimits,
+  upcomingChunkBytes: number,
+): Promise<void> {
+  const { rows } = await client.query<{
+    chunk_count: number;
+    byte_size: string | number;
+  }>(`SELECT chunk_count, byte_size FROM sessions WHERE id = $1`, [sessionId]);
+
+  const row = rows[0];
+  if (!row) {
+    throw new SessionNotFoundError();
+  }
+
+  const byteSize = Number(row.byte_size);
+  if (
+    row.chunk_count >= limits.maxChunks ||
+    byteSize + upcomingChunkBytes > limits.maxBytes
+  ) {
+    throw new QuotaExceededError();
+  }
+}
+
 function eventTimestamps(events: ReplayEvent[]): { firstTs: number; lastTs: number } {
   let firstTs = Infinity;
   let lastTs = -Infinity;
@@ -127,6 +168,17 @@ export async function upsertSession(
   return rows[0].started_at.getTime();
 }
 
+/** Gzip events for storage; shared by quota pre-check and insert. */
+export function compressEvents(events: ReplayEvent[]): {
+  compressed: Buffer;
+  firstTs: number;
+  lastTs: number;
+} {
+  const { firstTs, lastTs } = eventTimestamps(events);
+  const json = Buffer.from(JSON.stringify(events), "utf8");
+  return { compressed: gzipSync(json), firstTs, lastTs };
+}
+
 /**
  * Gzip-encode events and insert chunk idempotently.
  * Returns whether a new row was inserted (false on retry conflict).
@@ -134,14 +186,14 @@ export async function upsertSession(
 export async function insertChunk(
   client: PoolClient,
   body: IngestRequest,
+  precompressed?: ReturnType<typeof compressEvents>,
 ): Promise<boolean> {
   if (body.events.length === 0) {
     return false;
   }
 
-  const { firstTs, lastTs } = eventTimestamps(body.events);
-  const json = Buffer.from(JSON.stringify(body.events), "utf8");
-  const compressed = gzipSync(json);
+  const { compressed, firstTs, lastTs } =
+    precompressed ?? compressEvents(body.events);
 
   const { rows } = await client.query<{ session_id: string }>(
     `INSERT INTO session_chunks (session_id, seq, data, event_count, first_ts, last_ts)
@@ -264,8 +316,29 @@ export async function ingestBatch(
   client: PoolClient,
   projectId: string,
   body: IngestRequest,
+  quotas?: SessionQuotaLimits,
 ): Promise<void> {
   const startedAtMs = await upsertSession(client, projectId, body);
-  await insertChunk(client, body);
+
+  let precompressed: ReturnType<typeof compressEvents> | undefined;
+  if (body.events.length > 0) {
+    precompressed = compressEvents(body.events);
+    if (quotas) {
+      const existing = await client.query<{ seq: number }>(
+        `SELECT seq FROM session_chunks WHERE session_id = $1 AND seq = $2`,
+        [body.sessionId, body.seq],
+      );
+      if (existing.rowCount === 0) {
+        await assertSessionQuota(
+          client,
+          body.sessionId,
+          quotas,
+          precompressed.compressed.byteLength,
+        );
+      }
+    }
+  }
+
+  await insertChunk(client, body, precompressed);
   await insertErrors(client, projectId, body, startedAtMs);
 }

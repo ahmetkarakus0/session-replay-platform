@@ -35,6 +35,8 @@ src/
 - Do not add a build step or publish this package (out of MVP).
 
 ## Feature log
+- 2026-12-06 — `IngestErrorCode` adds `quota_exceeded` (session chunk/byte caps; SDK must not retry).
+  - Watch out: additive only — older SDKs treat unknown codes as retryable; current SDK lists it as fatal.
 - 2026-12-06 — Auth/project contracts: `RegisterRequest`/`LoginRequest`, `AuthErrorCode`, `CreateProjectRequest`/`UpdateProjectRequest`, `ProjectListResponse` (additive; zod stays in API).
   - Watch out: dashboard ownership is `owner_id` on the API; ingest still uses `publicKey` in body, not cookies.
 - 2026-12-06 — Dashboard DTOs: `ErrorGroupListResponse`; `ErrorGroupDetail.sessions: SessionListItem[]`. Occurrence `id`/`offsetMs` are numbers (API must coerce pg bigint strings).

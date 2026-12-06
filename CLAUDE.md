@@ -43,4 +43,11 @@ After finishing any feature, before reporting it as done, run the `update-memory
 
 ## Out of MVP scope (do not suggest or add)
 
-Teams/roles, password reset, email verification, OAuth, source maps, network request recording, sampling, S3 storage, alerts, npm package publishing.
+Teams/roles, password reset, email verification, OAuth, source maps, network request recording, sampling, S3 storage, alerts, npm package publishing, distributed (Redis) rate limiting.
+
+## Current status
+
+- [x] Shared contracts + DB schema/seed
+- [x] Ingest API + SDK recording/errors
+- [x] Dashboard auth, projects, errors, replay
+- [x] Hardening/polish (rate limits, quotas, masking tests, README, LICENSE)

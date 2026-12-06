@@ -27,7 +27,12 @@ PostgreSQL schema and migrations.
   - Watch out: `docker compose down` keeps data; `docker compose down -v` deletes the volume and all data.
 
 ## Conventions
-_(To be filled as development progresses)_
+- Plain SQL migrations `000N_*.sql` via `node-pg-migrate`; new files should include `-- Up` / `-- Down` markers for rollback.
+- Seed is idempotent (`ON CONFLICT`); never commit real `.env` (use `.env.example`).
+- `yarn.lock` is tracked.
 
 ## Decisions / Pitfalls
-_(To be filled as development progresses)_
+- Empty `projects.allowed_origins` means reject all ingest Origins.
+- `sessions.id` is client-generated UUID; ingest upserts and must verify `project_id`.
+- Never SELECT `session_chunks.data` in list queries (TOAST bytea).
+- Local Docker defaults: user/password/db `replay` / `session_replay` on 5432; `docker compose down -v` wipes data.

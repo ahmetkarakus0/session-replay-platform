@@ -7,6 +7,42 @@ export interface Config {
   cookieSecure: boolean;
   sdkDistPath: string;
   rejectDevKeys: boolean;
+  /** Fastify trustProxy: false | hop count. */
+  trustProxy: boolean | number;
+  ingestRatePerIp: number;
+  ingestRatePerKey: number;
+  maxChunksPerSession: number;
+  maxBytesPerSession: number;
+}
+
+function parsePositiveInt(
+  raw: string | undefined,
+  fallback: number,
+  name: string,
+): number {
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new Error(`${name} must be a positive integer, got: ${raw}`);
+  }
+  return n;
+}
+
+/** Parse TRUST_PROXY: unset/false → false; true → 1 hop; number → hop count. */
+export function parseTrustProxy(
+  raw: string | undefined,
+): boolean | number {
+  if (raw === undefined || raw.trim() === "" || raw === "false") {
+    return false;
+  }
+  if (raw === "true") return 1;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new Error(
+      `TRUST_PROXY must be false, true, or a positive hop count, got: ${raw}`,
+    );
+  }
+  return n;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -41,5 +77,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cookieSecure,
     sdkDistPath,
     rejectDevKeys,
+    trustProxy: parseTrustProxy(env.TRUST_PROXY),
+    ingestRatePerIp: parsePositiveInt(
+      env.INGEST_RATE_PER_IP,
+      120,
+      "INGEST_RATE_PER_IP",
+    ),
+    ingestRatePerKey: parsePositiveInt(
+      env.INGEST_RATE_PER_KEY,
+      1200,
+      "INGEST_RATE_PER_KEY",
+    ),
+    maxChunksPerSession: parsePositiveInt(
+      env.MAX_CHUNKS_PER_SESSION,
+      5_000,
+      "MAX_CHUNKS_PER_SESSION",
+    ),
+    maxBytesPerSession: parsePositiveInt(
+      env.MAX_BYTES_PER_SESSION,
+      50 * 1024 * 1024,
+      "MAX_BYTES_PER_SESSION",
+    ),
   };
 }

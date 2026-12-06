@@ -19,6 +19,10 @@
         font-size: 1.5rem;
         margin-top: 0;
       }
+      h2 {
+        font-size: 1.15rem;
+        margin-top: 2rem;
+      }
       label {
         display: block;
         margin: 1rem 0 0.25rem;
@@ -45,8 +49,14 @@
         padding: 0.5rem 1rem;
         cursor: pointer;
       }
-      .secret {
-        margin-top: 2rem;
+      .hint {
+        margin: 0.25rem 0 0;
+        font-size: 0.85rem;
+        color: #555;
+      }
+      .secret,
+      .mask-check {
+        margin-top: 1.5rem;
         padding: 1rem;
         background: #f4f4f5;
       }
@@ -60,17 +70,20 @@
         padding: 1rem;
         min-height: 4rem;
       }
+      #session-info a {
+        color: #0b57d0;
+      }
     </style>
   </head>
   <body>
     <h1>ErrorReplay SDK demo</h1>
     <p>
-      Interact with the page (click, type, scroll). Events batch to
-      <code>http://localhost:4000/ingest</code>. Pass
-      <code>?key=pk_…</code> to use a project key (default is the seed
-      <code>pk_dev_</code> key). Open DevTools → Network to watch ingest / beacon
+      Interact with the page (click, type, scroll). Events batch to the ingest
+      endpoint. Pass <code>?key=pk_…</code> and optional
+      <code>?endpoint=http://…/ingest</code>. Open DevTools → Network to watch
       requests.
     </p>
+    <p id="session-info">Session: <span id="session-id">…</span></p>
 
     <label for="name">Name</label>
     <input id="name" type="text" placeholder="Type something (masked in replay)" />
@@ -88,19 +101,52 @@
     </div>
 
     <h2>Errors</h2>
-    <p>Each button fires one captured kind (`js`, `promise`, `console`, `manual`).</p>
+    <p>Each button fires one captured kind. Page load does not throw.</p>
     <div class="row">
-      <button type="button" id="err-throw">Throw (js)</button>
-      <button type="button" id="err-promise">Reject (promise)</button>
-      <button type="button" id="err-console">console.error</button>
-      <button type="button" id="err-manual">captureException</button>
-      <button type="button" id="err-group">User 123 / 456 (group)</button>
+      <button type="button" id="err-throw" title="window error → kind js">
+        Throw (js)
+      </button>
+      <button type="button" id="err-promise" title="unhandledrejection → kind promise">
+        Reject (promise)
+      </button>
+      <button type="button" id="err-console" title="console.error → kind console">
+        console.error
+      </button>
+      <button type="button" id="err-manual" title="ErrorReplay.captureException → kind manual">
+        captureException
+      </button>
+      <button type="button" id="err-group" title="Normalized message groups User N">
+        User 123 / 456 (group)
+      </button>
+      <button type="button" id="err-crash" title="Throws on click only">
+        Crash now
+      </button>
+    </div>
+
+    <h2>Masking check</h2>
+    <p class="hint">
+      Type canary values (e.g. <code>CANARY-secret</code>) into the fields above,
+      wait for a flush, then run
+      <code>yarn scan:masking latest CANARY-secret</code> from <code>apps/api</code>.
+      In replay: inputs should be <code>*</code>, blocked block empty,
+      <code>data-mask</code> text masked. Plain email/card below are
+      <strong>not</strong> auto-masked (document that).
+    </p>
+    <div class="mask-check">
+      <p data-mask>Sensitive label (data-mask): CANARY-mask-text</p>
+      <p>
+        Plain text email example (not masked by default):
+        user@example.com
+      </p>
+      <p>
+        Plain card-like text (not masked by default): 4111 1111 1111 1111
+      </p>
     </div>
 
     <div class="secret" data-no-record>
       <strong>data-no-record</strong>
       <p>This block should appear empty / blocked in the recorded snapshot.</p>
-      <p>Secret token: should-not-appear-in-chunks</p>
+      <p>Secret token: CANARY-blocked-should-not-appear</p>
     </div>
 
     <div style="height: 120vh" aria-hidden="true"></div>
@@ -112,11 +158,13 @@
       (function () {
         const params = new URLSearchParams(location.search);
         const key = params.get("key") || "pk_dev_local_0000000000000000";
+        const endpoint =
+          params.get("endpoint") || "http://localhost:4000/ingest";
         const s = document.createElement("script");
         s.src = "/sdk.js";
         s.async = false;
         s.setAttribute("data-key", key);
-        s.setAttribute("data-endpoint", "http://localhost:4000/ingest");
+        s.setAttribute("data-endpoint", endpoint);
         document.body.appendChild(s);
       })();
     </script>
@@ -125,14 +173,48 @@
       function line(msg) {
         log.textContent += msg + "\n";
       }
-      // SDK boots async via the injected script above.
+
+      function readSessionId() {
+        try {
+          const raw = sessionStorage.getItem("er_session");
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          return typeof parsed?.id === "string" ? parsed.id : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function updateSessionInfo() {
+        const id = readSessionId();
+        const el = document.getElementById("session-id");
+        const info = document.getElementById("session-info");
+        if (!id) {
+          el.textContent = "(pending)";
+          return;
+        }
+        el.textContent = id;
+        let link = info.querySelector("a");
+        if (!link) {
+          info.appendChild(document.createTextNode(" · "));
+          link = document.createElement("a");
+          link.textContent = "Open in Replay";
+          link.target = "_blank";
+          link.rel = "noopener";
+          info.appendChild(link);
+        }
+        link.href = "http://localhost:3000/replay?session=" + id;
+      }
+
       window.addEventListener("load", () => {
         line("ErrorReplay loaded: " + typeof window.ErrorReplay);
         const params = new URLSearchParams(location.search);
-        if (params.get("key")) {
-          line("using key from ?key=");
-        }
+        if (params.get("key")) line("using key from ?key=");
+        if (params.get("endpoint")) line("using endpoint from ?endpoint=");
+        updateSessionInfo();
+        setInterval(updateSessionInfo, 2000);
       });
+
       document.getElementById("click-me").addEventListener("click", () => {
         line("clicked at " + new Date().toISOString());
       });
@@ -170,6 +252,10 @@
         setTimeout(() => {
           throw new Error("User " + n + " not found");
         }, 0);
+      });
+      document.getElementById("err-crash").addEventListener("click", () => {
+        line("Crash now");
+        throw new Error("demo crash now");
       });
     </script>
   </body>

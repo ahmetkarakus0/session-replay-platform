@@ -1,3 +1,5 @@
+import { FailureCounter } from "../rate-limit/limiter.js";
+
 /**
  * In-process login failure throttle.
  * Keyed by `ip + email`. Not shared across instances; resets on restart (MVP).
@@ -5,40 +7,30 @@
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILURES = 5;
 
-type Bucket = { failures: number; windowStart: number };
-
-const buckets = new Map<string, Bucket>();
+const counter = new FailureCounter({
+  windowMs: WINDOW_MS,
+  maxFailures: MAX_FAILURES,
+});
 
 export function throttleKey(ip: string, email: string): string {
   return `${ip}\0${email}`;
 }
 
 export function isThrottled(key: string, now = Date.now()): boolean {
-  const b = buckets.get(key);
-  if (!b) return false;
-  if (now - b.windowStart >= WINDOW_MS) {
-    buckets.delete(key);
-    return false;
-  }
-  return b.failures >= MAX_FAILURES;
+  return counter.isBlocked(key, now);
 }
 
 export function recordFailure(key: string, now = Date.now()): void {
-  const b = buckets.get(key);
-  if (!b || now - b.windowStart >= WINDOW_MS) {
-    buckets.set(key, { failures: 1, windowStart: now });
-    return;
-  }
-  b.failures += 1;
+  counter.recordFailure(key, now);
 }
 
 export function clearFailures(key: string): void {
-  buckets.delete(key);
+  counter.clear(key);
 }
 
 /** Test helper — clears all buckets. */
 export function _resetThrottleForTests(): void {
-  buckets.clear();
+  counter.reset();
 }
 
 export const THROTTLE = {
