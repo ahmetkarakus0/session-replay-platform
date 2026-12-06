@@ -32,6 +32,7 @@ After finishing any feature, before reporting it as done, run the `update-memory
 | `apps/api` | Node.js (Fastify) service: `POST /ingest`, auth endpoints, project CRUD, dashboard data endpoints | Backend, ingest, auth, rate limit, DB queries |
 | `apps/web` | Next.js dashboard: login/register, project management, error list/detail, replay player | Frontend, pages, replay UI, auth `proxy.ts` |
 | `db` | PostgreSQL schema and migrations | Table/schema/migration changes |
+| `docs` | Demo video (`demo.webm`) embedded in the root README | README media only |
 | root (`Dockerfile`, `docker-compose.yml`, `.dockerignore`) | One-command full stack: `docker compose up --build` (postgres → migrate/seed job → api → web, + sdk demo) | Docker/Compose, container env, ports |
 
 ## Project-wide short rules

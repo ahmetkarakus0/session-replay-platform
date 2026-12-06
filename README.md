@@ -4,6 +4,13 @@ Mini session replay + error tracking platform. Add a browser SDK via a script ta
 
 **Stack:** TypeScript, Next.js, Node.js (Fastify), PostgreSQL, rrweb.
 
+## Demo
+
+<video src="docs/demo.webm" controls muted playsinline width="100%">
+  <a href="docs/demo.webm">▶ Watch the demo video</a>
+</video>
+
+
 ```mermaid
 flowchart LR
   SDK["Browser SDK<br/>rrweb + errors"] -->|POST /ingest<br/>text/plain| API["Fastify API"]
@@ -180,6 +187,7 @@ apps/web       Next.js dashboard + rrweb player
 packages/sdk   Browser SDK (tsup IIFE) + demo
 packages/shared  Shared TypeScript contracts (source-only)
 db             Migrations + seed
+docs           Demo video (docs/demo.webm)
 Dockerfile     Multi-target image build (api, migrate, web, demo)
 docker-compose.yml  One-command full stack
 .claude/       Claude Code skills/hooks (memory-bank workflow)
