@@ -1,0 +1,17 @@
+{
+  "name": "db",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate": "node-pg-migrate --envPath .env -m migrations --migration-file-language sql",
+    "migrate:up": "yarn migrate up",
+    "migrate:down": "yarn migrate down",
+    "migrate:create": "yarn migrate create"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "node-pg-migrate": "^9.0.1",
+    "pg": "^8.23.1"
+  }
+}

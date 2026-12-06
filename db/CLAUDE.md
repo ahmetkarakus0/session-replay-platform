@@ -6,10 +6,14 @@ PostgreSQL schema and migrations.
 `users`, `auth_sessions`, `projects`, `sessions`, `session_chunks` (gzip bytea), `errors`, `error_groups`
 
 ## Feature log
+- 2026-12-06 — Migration runner: `node-pg-migrate` (+ `pg`) in `db/package.json` (yarn). Run from `db/`: `yarn migrate:up`, `migrate:down`, `migrate:create <name>`.
+  - Config: reads `DATABASE_URL` from `db/.env` (gitignored; copy `db/.env.example`; script passes `--envPath .env`) or from the shell env. Local value: `postgres://replay:replay@localhost:5432/session_replay`. Applied migrations are tracked in the `pgmigrations` table.
+  - Watch out: `.env` loading only works because `dotenv` is installed; node-pg-migrate treats it as optional and silently skips `.env` without it. Bare `yarn migrate` just prints usage (use `migrate:up` etc.).
+  - Watch out: SQL migrations with no `-- Up Migration` / `-- Down Migration` markers run entirely as "up" and have no down. Add the markers to new files if you want rollback. `0001_init.sql` has none, so `migrate:down` cannot undo it (reset locally with `docker compose down -v`).
 - 2026-12-06 — Initial schema `db/migrations/0001_init.sql`: users, auth_sessions, projects, sessions, session_chunks, error_groups, errors (all in one migration, auth included though used later).
   - Why: `sessions.id` is SDK-generated (uuid), so ingest upserts with `ON CONFLICT (id) DO UPDATE` and must verify `project_id` matches before writing. `session_chunks` PK `(session_id, seq)` makes retries idempotent (`ON CONFLICT DO NOTHING`). `auth_sessions` stores only the sha256 of the cookie token. `allowed_origins` defaults to empty and empty means reject all. Everything cascades from `projects`; `errors.session_id` is `SET NULL`.
   - Error grouping: upsert `error_groups` on `(project_id, fingerprint)` (`count+1`, `last_seen`), insert into `errors`, update `sessions.has_error`/`error_count`, all in one transaction. `errors.offset_ms` = `occurred_at - sessions.started_at`.
-  - Watch out: never SELECT `session_chunks.data` (TOAST bytea) in list queries; list endpoints use only `sessions`/`errors`. Migrations are plain SQL files `000N_*.sql`; no runner chosen yet (node-pg-migrate or a small custom one).
+  - Watch out: never SELECT `session_chunks.data` (TOAST bytea) in list queries; list endpoints use only `sessions`/`errors`. Migrations are plain SQL files `000N_*.sql`; runner is node-pg-migrate (see above).
 - 2026-12-06 — Local Postgres via `docker-compose.yml` (repo root): `postgres:17-alpine`, data in named volume `postgres_data`.
   - Defaults: user `replay`, password `replay`, db `session_replay`, port 5432 (override with `POSTGRES_*` env vars). Local dev only.
   - Watch out: `docker compose down` keeps data; `docker compose down -v` deletes the volume and all data.
