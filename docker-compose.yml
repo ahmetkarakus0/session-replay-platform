@@ -1,3 +1,15 @@
+# One command brings up the whole platform:
+#
+#   docker compose up --build
+#
+# Dashboard http://localhost:3000 · API http://localhost:4000 · SDK demo http://localhost:8080
+# Login: dev@errorreplay.local / devpassword (override with SEED_DEV_PASSWORD).
+# Local/dev defaults only — change the credentials before exposing anywhere.
+#
+# Only the database:  docker compose up -d postgres
+
+x-db-url: &db-url postgres://${POSTGRES_USER:-replay}:${POSTGRES_PASSWORD:-replay}@postgres:5432/${POSTGRES_DB:-session_replay}
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -16,6 +28,68 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # One-shot job: applies migrations, then seeds the dev user/project (idempotent).
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: *db-url
+      SEED_DEV_PASSWORD: ${SEED_DEV_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      target: api
+    container_name: session-replay-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *db-url
+      # Browser-facing dashboard origin (CSRF Origin check).
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      # "production" would reject the seeded pk_dev_ key and require HTTPS cookies.
+      NODE_ENV: ${API_NODE_ENV:-development}
+    ports:
+      - "${API_PORT:-4000}:4000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      target: web
+    container_name: session-replay-web
+    restart: unless-stopped
+    environment:
+      # Server-side calls stay on the compose network.
+      API_URL: http://api:4000
+      # Shown in the project install snippet; must be reachable from the browser.
+      SDK_URL: ${SDK_URL:-http://localhost:4000}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  demo:
+    build:
+      context: .
+      target: demo
+    container_name: session-replay-demo
+    restart: unless-stopped
+    ports:
+      - "${DEMO_PORT:-8080}:8080"
 
 volumes:
   postgres_data:

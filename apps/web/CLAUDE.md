@@ -24,6 +24,9 @@ Next.js dashboard.
 - Jump-to-error uses **epoch ms** query `t` (`/replay?session=&t=`): player offset = `t − events[0].timestamp`, then `goto(max(0, offset − 10_000))`. Do not use DB `offset_ms` for seeking (different base: session.started_at).
 
 ## Feature log
+- 2026-12-06 — Docker image (`Dockerfile` target `web`): `npm ci` + `next build` + `next start`; in Compose `API_URL=http://api:4000` (server-side, internal) while `SDK_URL` stays browser-facing (`http://localhost:4000`).
+  - Why: single-command stack. `next build` type-checks, which exposed an existing failure: `rrweb-player` typings extend Svelte's `SvelteComponent` but `svelte` isn't installed, so `$set` was untyped; `ReplayPlayer.tsx` now uses a local `Player` type adding `$set`.
+  - Watch out: the build needs `packages/shared` deps installed (`@rrweb/types`) — the Dockerfile runs `yarn install` there first. Auth cookie is `Secure` under `next start` (NODE_ENV=production); fine on `http://localhost` in Chrome/Firefox.
 - 2026-12-06 — Root chrome: hide nav on `/login` `/register` via `AppHeaderGate` (`usePathname`) wrapped in `<Suspense fallback={<AppHeader />}>`; page `children` stay outside the boundary.
   - Why: Cache Components blocks `usePathname` in the root layout without a Suspense boundary; wrapping only the header leaf keeps the shell non-empty.
   - Watch out: do not put `{children}` inside the pathname Suspense fallback.

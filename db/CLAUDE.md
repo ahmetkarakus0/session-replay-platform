@@ -6,6 +6,9 @@ PostgreSQL schema and migrations.
 `users`, `auth_sessions`, `projects`, `sessions`, `session_chunks` (gzip bytea), `errors`, `error_groups` (indexes: `error_groups(project_id, last_seen DESC)`, `errors(group_id, occurred_at DESC)`, `errors(session_id)`).
 
 ## Feature log
+- 2026-12-06 — Full-stack Docker: root `docker-compose.yml` now also runs a one-shot `migrate` service (Dockerfile target `migrate`: `yarn migrate:up && yarn seed`) that the API waits on (`service_completed_successfully`).
+  - Why: `docker compose up --build` must yield a ready DB (schema + dev user/project) with no manual steps; both steps are idempotent so restarts/re-runs are safe.
+  - Watch out: the job gets `DATABASE_URL` from env (no `db/.env` in the image; `.dockerignore` excludes `.env`). Seed runs with non-production env so the default password applies; set `SEED_DEV_PASSWORD` to change it. Plain `docker compose up -d postgres` still starts only the DB.
 - 2026-12-06 — Seed login: `db/seed/seed.ts` writes a real argon2id hash for `dev@errorreplay.local` (`SEED_DEV_PASSWORD` or local default `devpassword`; refused in production without env). Updates `password_hash` on conflict.
   - Why: existing Dev Project errors remain visible after cookie auth lands.
   - Watch out: production ingest still rejects `pk_dev_` keys; API now serves `/sdk.js`.

@@ -13,19 +13,49 @@ flowchart LR
   Web --> Player["rrweb player"]
 ```
 
-## Quickstart
+## Quickstart (Docker — single command)
 
-| Service | Port | Directory |
-|---------|------|-----------|
-| Web dashboard | 3000 | `apps/web` |
-| API | 4000 | `apps/api` |
-| SDK demo | 8080 | `packages/sdk` |
+**Prerequisite:** Docker with Compose v2. Nothing else (no Node/Yarn needed).
 
-**Prerequisites:** Node 24+ (see `.nvmrc`), Docker, Yarn Classic (API/SDK/db), npm (web).
+```bash
+docker compose up --build
+```
 
-1. **Postgres**
+This builds the images and starts everything in order: Postgres → migrations + seed (one-shot `migrate` job) → API → dashboard, plus the SDK demo.
+
+| Service | URL | What |
+|---------|-----|------|
+| Web dashboard | http://localhost:3000 | Next.js (`apps/web`) |
+| API | http://localhost:4000 | Fastify, also serves `/sdk.js` |
+| SDK demo | http://localhost:8080 | Static demo page, preconfigured with the seeded key |
+| Postgres | localhost:5432 | user/password/db: `replay` / `replay` / `session_replay` |
+
+Log in at http://localhost:3000 with `dev@errorreplay.local` / `devpassword`, then open the demo page, trigger an error, and watch the session from the dashboard.
+
+Useful commands:
+
+```bash
+docker compose up --build -d    # run in background
+docker compose logs -f api web  # follow logs
+docker compose down             # stop, keep data
+docker compose down -v          # stop and wipe the database volume
+```
+
+Configuration (optional, via shell env or a root `.env` file): `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `API_PORT`, `WEB_PORT`, `DEMO_PORT`, `SEED_DEV_PASSWORD`, `WEB_ORIGIN`, `SDK_URL`, `API_NODE_ENV`.
+
+Notes:
+- The API runs with `NODE_ENV=development` in Compose so the seeded `pk_dev_` key is accepted (production rejects it). Local/dev defaults only — change credentials before exposing anything.
+- If you change `WEB_PORT`/`API_PORT`, also set `WEB_ORIGIN` and `SDK_URL` to the browser-facing URLs, and add the new demo/dashboard origins to the project's allowed origins.
+- The web container reaches the API at `http://api:4000` (internal); the browser/SDK use `http://localhost:4000`.
+- The Dockerfile is a single multi-target file (`sdk-build`, `api`, `migrate`, `web`, `demo`).
+
+## Local development (without Docker for the apps)
+
+**Prerequisites:** Node 24+ (see `.nvmrc`), Docker (for Postgres), Yarn Classic (API/SDK/db), npm (web).
+
+1. **Postgres only**
    ```bash
-   docker compose up -d
+   docker compose up -d postgres
    ```
 
 2. **Migrate + seed** (from `db/`)
@@ -150,6 +180,8 @@ apps/web       Next.js dashboard + rrweb player
 packages/sdk   Browser SDK (tsup IIFE) + demo
 packages/shared  Shared TypeScript contracts (source-only)
 db             Migrations + seed
+Dockerfile     Multi-target image build (api, migrate, web, demo)
+docker-compose.yml  One-command full stack
 .claude/       Claude Code skills/hooks (memory-bank workflow)
 ```
 

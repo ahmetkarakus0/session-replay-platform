@@ -38,6 +38,9 @@ Node.js (Fastify) service.
 - Error handler: Fastify 4xx (`statusCode`) → that status + `{ ok:false, code:"bad_request" }` (not 500); 5xx logged without leaking bodies.
 
 ## Feature log
+- 2026-12-06 — Docker image (`Dockerfile` target `api`): runs `tsx src/index.ts` (shared is source-only), copies the SDK bundle built in the `sdk-build` stage to `/app/packages/sdk/dist` and sets `SDK_DIST_PATH`; Compose healthcheck hits `GET /`.
+  - Why: single-command stack; layout mirrors the repo so the `link:../../packages/shared` dependency resolves.
+  - Watch out: Compose sets `NODE_ENV=development` (override `API_NODE_ENV`) because production rejects the seeded `pk_dev_` key; `WEB_ORIGIN` must equal the browser-facing dashboard origin or CSRF Origin checks fail.
 - 2026-12-06 — Ingest hardening: IP/key rate limits, session chunk/byte quotas (`quota_exceeded`), epoch-ms integrity checks, 30s project cache, `trustProxy`, fixed 4xx error handler, gunzip output cap on session events.
   - Why: close abuse paths (flood, oversized sessions, proxy IP, 415→500) without Redis for MVP.
   - Watch out: clear `projectCache` in tests; quota pre-check skips existing seq retries; IP 429 may lack CORS (SDK already retries).

@@ -2,9 +2,15 @@
 
 import { useEffect, useRef } from "react";
 import type { ReplayEvent } from "@/lib/shared";
-import type Player from "rrweb-player";
+import type RrwebPlayer from "rrweb-player";
 import "rrweb-player/dist/style.css";
 import "./replay-player.css";
+
+// rrweb-player's typings extend Svelte's SvelteComponent, but `svelte` is not
+// installed, so `$set` is missing from the inferred type (breaks `next build`).
+type Player = RrwebPlayer & {
+  $set: (props: { width?: number; height?: number }) => void;
+};
 
 export type ReplayPlayerHandle = {
   goto: (timeOffset: number, play?: boolean) => void;
@@ -90,7 +96,7 @@ export function ReplayPlayer({
             showController: true,
             skipInactive: true,
           },
-        });
+        }) as Player;
         playerRef.current = player;
 
         // Force dark controller chrome (rrweb's scoped CSS beats plain overrides).
